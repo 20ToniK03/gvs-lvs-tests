@@ -11,7 +11,7 @@ try {
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тесты по билетам · ГВС и ЛВС</title>
-<meta name="description" content="Тренажёр по экзаменационным билетам и терминам: 4 варианта ответа, один правильный. Режимы ГВС, ЛВС, ГВС + ЛВС и Термины, уровни «Лёгкий» и «Хардкор».">
+<meta name="description" content="Тренажёр по экзаменационным билетам и терминам: 4 варианта ответа, один правильный. Режимы ГВС, ЛВС, ГВС + ЛВС, Термины и Свой билет, уровни «Лёгкий» и «Хардкор». Глоссарий терминов и таблицы IP-адресов.">
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232347d9'/%3E%3Ctext x='32' y='43' font-family='Georgia' font-size='30' fill='white' text-anchor='middle'%3EТ%3C/text%3E%3C/svg%3E">
 </head>
@@ -39,7 +39,7 @@ try {
       <div class="hero">
         <p class="eyebrow">Тренажёр по билетам</p>
         <h1>Тесты по билетам</h1>
-        <p class="lead">Вопросы из десяти экзаменационных билетов и отдельный режим терминов. В каждом задании четыре похожих варианта и ровно один правильный. На уровне <b>«Хардкор»</b> все варианты — одно и то же предложение, отличаются только ключевые слова, поэтому угадать по длине ответа не получится.</p>
+        <p class="lead">Вопросы из десяти экзаменационных билетов и отдельный режим терминов. В каждом задании четыре похожих варианта и ровно один правильный. На уровне <b>«Хардкор»</b> все варианты — одно и то же предложение, отличаются только ключевые слова, поэтому угадать по длине ответа не получится. Внизу — <b>глоссарий</b> всех терминов и <b>таблицы IP-адресов</b>.</p>
       </div>
 
       <div class="modes" id="modes">
@@ -62,6 +62,11 @@ try {
           <span class="mode-top"><span class="mode-ico">Т</span><span class="mode-count">10 из 70</span></span>
           <span class="mode-name">Термины</span>
           <span class="mode-desc">Четыре определения, одно верное — только по ключевым словам</span>
+        </button>
+        <button class="mode mode-wide" data-mode="custom" type="button">
+          <span class="mode-top"><span class="mode-ico">СВ</span><span class="mode-count">10 вопросов</span></span>
+          <span class="mode-name">Свой билет</span>
+          <span class="mode-desc">Случайные 5 вопросов ЛВС и 5 вопросов ГВС из всего банка — каждый раз новый набор</span>
         </button>
       </div>
 
@@ -95,9 +100,22 @@ try {
         <span class="fine" id="startNote"></span>
       </div>
 
+      <div class="ref-links">
+        <button class="ref-link" id="btnGlossary" type="button">
+          <span class="ref-ico">Г</span>
+          <span class="ref-text"><b>Глоссарий</b><small id="refGlossNote">все термины с определениями</small></span>
+          <span class="ref-arrow" aria-hidden="true">→</span>
+        </button>
+        <button class="ref-link" id="btnIp" type="button">
+          <span class="ref-ico">IP</span>
+          <span class="ref-text"><b>IP-адреса и маски</b><small>классы A–E, серые диапазоны, CIDR</small></span>
+          <span class="ref-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
       <div class="stats" id="stats" hidden></div>
 
-      <p class="footnote">Каждый ответ проверяется сразу: правильный вариант подсвечивается зелёным, ошибка — красным, внизу появляется короткое пояснение. Ошибки можно сразу повторить отдельной сессией. В режиме терминов билет не выбирается — вопросы берутся из общего банка.</p>
+      <p class="footnote">Каждый ответ проверяется сразу: правильный вариант подсвечивается зелёным, ошибка — красным, внизу появляется короткое пояснение. Ошибки можно сразу повторить отдельной сессией. В режимах «Термины» и «Свой билет» конкретный билет не выбирается — вопросы берутся из общего банка.</p>
     </section>
 
     <!-- ================= ПРОХОЖДЕНИЕ ================= -->
@@ -151,11 +169,124 @@ try {
       <div class="review" id="review"></div>
     </section>
 
+    <!-- ================= СПРАВОЧНИК ================= -->
+    <section id="screen-ref" class="screen">
+      <div class="ref-head">
+        <button class="btn ghost small" id="btnRefBack" type="button">← На главную</button>
+        <div class="tabs" id="refTabs" role="tablist" aria-label="Разделы справочника">
+          <button class="tab is-on" data-tab="glossary" type="button" role="tab" aria-selected="true">Глоссарий</button>
+          <button class="tab" data-tab="ip" type="button" role="tab" aria-selected="false">IP-адреса</button>
+        </div>
+      </div>
+
+      <div id="tab-glossary" class="ref-pane">
+        <div class="ref-intro">
+          <h1>Глоссарий</h1>
+          <p class="lead">Все термины из режима «Термины»: верное определение и короткое пояснение, чем термин отличается от похожих.</p>
+        </div>
+        <div class="search-row">
+          <input id="glossarySearch" type="search" placeholder="Поиск по термину или определению" autocomplete="off" aria-label="Поиск по глоссарию">
+          <span class="fine" id="glossaryCount"></span>
+        </div>
+        <div class="glossary" id="glossary"></div>
+        <p class="fine" id="glossaryEmpty" hidden>Ничего не найдено. Попробуйте другой запрос.</p>
+      </div>
+
+      <div id="tab-ip" class="ref-pane" hidden>
+        <div class="ref-intro">
+          <h1>IP-адреса, классы и маски</h1>
+          <p class="lead">Что нужно помнить наизусть: границы классов A–E, серые диапазоны, особые адреса и счёт хостов по префиксу.</p>
+        </div>
+        <p class="fine table-hint">На телефоне таблицы можно прокручивать вбок.</p>
+
+        <h2 class="ref-h2">Классы IPv4</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr><th>Класс</th><th>Первый октет</th><th>Маска по умолчанию</th><th>Префикс</th><th>Сетей</th><th>Хостов в сети</th><th>Назначение</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="num">A</td><td class="num">1–126</td><td class="num">255.0.0.0</td><td class="num">/8</td><td class="num">126</td><td class="num">16 777 214</td><td>очень большие сети</td></tr>
+              <tr><td class="num">B</td><td class="num">128–191</td><td class="num">255.255.0.0</td><td class="num">/16</td><td class="num">16 384</td><td class="num">65 534</td><td>средние сети</td></tr>
+              <tr><td class="num">C</td><td class="num">192–223</td><td class="num">255.255.255.0</td><td class="num">/24</td><td class="num">2 097 152</td><td class="num">254</td><td>небольшие сети</td></tr>
+              <tr><td class="num">D</td><td class="num">224–239</td><td>—</td><td>—</td><td>—</td><td>—</td><td>multicast, групповая рассылка</td></tr>
+              <tr><td class="num">E</td><td class="num">240–255</td><td>—</td><td>—</td><td>—</td><td>—</td><td>резерв и эксперименты</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fine">Адрес 127.0.0.0/8 — loopback, в классы не входит. Диапазон 0.0.0.0/8 означает «эта сеть».</p>
+
+        <h2 class="ref-h2">Серые (частные) адреса</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr><th>Диапазон</th><th>Префикс</th><th>Маска</th><th>Всего адресов</th><th>Комментарий</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="num">10.0.0.0 – 10.255.255.255</td><td class="num">/8</td><td class="num">255.0.0.0</td><td class="num">16 777 216</td><td>одна сеть класса A</td></tr>
+              <tr><td class="num">172.16.0.0 – 172.31.255.255</td><td class="num">/12</td><td class="num">255.240.0.0</td><td class="num">1 048 576</td><td>16 сетей класса B</td></tr>
+              <tr><td class="num">192.168.0.0 – 192.168.255.255</td><td class="num">/16</td><td class="num">255.255.0.0</td><td class="num">65 536</td><td>256 сетей класса C, домашние роутеры</td></tr>
+              <tr><td class="num">100.64.0.0 – 100.127.255.255</td><td class="num">/10</td><td class="num">255.192.0.0</td><td class="num">4 194 304</td><td>CGNAT оператора связи</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <b>Серые адреса не маршрутизируются в Интернете.</b> Наружу они выходят только через NAT: роутер подменяет частный адрес на публичный и запоминает соответствие.
+        </div>
+
+        <h2 class="ref-h2">Особые адреса</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr><th>Адрес или диапазон</th><th>Что означает</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="num">0.0.0.0/8</td><td>«эта сеть», используется в маршрутах и DHCP-запросах</td></tr>
+              <tr><td class="num">0.0.0.0</td><td>адрес ещё не назначен; маршрут по умолчанию</td></tr>
+              <tr><td class="num">127.0.0.0/8</td><td>loopback, 127.0.0.1 — сам хост</td></tr>
+              <tr><td class="num">169.254.0.0/16</td><td>link-local (APIPA): DHCP не ответил, адрес выдан сам себе</td></tr>
+              <tr><td class="num">224.0.0.0/4</td><td>multicast, групповая рассылка</td></tr>
+              <tr><td class="num">240.0.0.0/4</td><td>зарезервировано, кроме 255.255.255.255</td></tr>
+              <tr><td class="num">255.255.255.255</td><td>широковещательный адрес в своей подсети</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 class="ref-h2">Маски и CIDR</h2>
+        <div class="table-wrap">
+          <table class="ref-table">
+            <thead>
+              <tr><th>Префикс</th><th>Маска</th><th>Всего адресов</th><th>Хостов</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="num">/8</td><td class="num">255.0.0.0</td><td class="num">16 777 216</td><td class="num">16 777 214</td></tr>
+              <tr><td class="num">/12</td><td class="num">255.240.0.0</td><td class="num">1 048 576</td><td class="num">1 048 574</td></tr>
+              <tr><td class="num">/16</td><td class="num">255.255.0.0</td><td class="num">65 536</td><td class="num">65 534</td></tr>
+              <tr><td class="num">/20</td><td class="num">255.255.240.0</td><td class="num">4 096</td><td class="num">4 094</td></tr>
+              <tr><td class="num">/24</td><td class="num">255.255.255.0</td><td class="num">256</td><td class="num">254</td></tr>
+              <tr><td class="num">/25</td><td class="num">255.255.255.128</td><td class="num">128</td><td class="num">126</td></tr>
+              <tr><td class="num">/26</td><td class="num">255.255.255.192</td><td class="num">64</td><td class="num">62</td></tr>
+              <tr><td class="num">/27</td><td class="num">255.255.255.224</td><td class="num">32</td><td class="num">30</td></tr>
+              <tr><td class="num">/28</td><td class="num">255.255.255.240</td><td class="num">16</td><td class="num">14</td></tr>
+              <tr><td class="num">/29</td><td class="num">255.255.255.248</td><td class="num">8</td><td class="num">6</td></tr>
+              <tr><td class="num">/30</td><td class="num">255.255.255.252</td><td class="num">4</td><td class="num">2</td></tr>
+              <tr><td class="num">/31</td><td class="num">255.255.255.254</td><td class="num">2</td><td class="num">2</td></tr>
+              <tr><td class="num">/32</td><td class="num">255.255.255.255</td><td class="num">1</td><td class="num">1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <b>Как считать:</b> адресов в подсети — 2<sup>(32 − префикс)</sup>, хостов — столько же минус 2 (адрес сети и широковещательный). Исключения: /31 (2 адреса, 2 хоста для point-to-point) и /32 (один адрес, маршрут к хосту).
+        </div>
+        <p class="fine">Пример: /27 — это 2<sup>5</sup> = 32 адреса и 30 хостов, шаг подсетей 32: .0, .32, .64, .96 …</p>
+      </div>
+    </section>
+
   </main>
 
   <footer class="foot">
-    <span>Тесты · билеты ГВС и ЛВС · термины</span>
-    <span>87 вопросов · 70 терминов · 10 билетов</span>
+    <span>Тесты · билеты ГВС и ЛВС · термины · справочник</span>
+    <span>87 вопросов · 70 терминов · 10 билетов · 5 режимов</span>
   </footer>
 </div>
 

@@ -1,8 +1,9 @@
 /* ============================================================
-   Тесты по билетам · ГВС и ЛВС + режим терминов
-   Логика: режимы ГВС / ЛВС / ГВС + ЛВС / Термины,
+   Тесты по билетам · ГВС и ЛВС + термины + свой билет
+   Логика: режимы ГВС / ЛВС / ГВС + ЛВС / Термины / Свой билет,
    уровень «Лёгкий» и «Хардкор», 4 варианта, мгновенная
-   проверка, итоги, повтор ошибок, палитры и статистика.
+   проверка, итоги, повтор ошибок, палитры, статистика,
+   глоссарий терминов и таблицы IP-адресов.
    ============================================================ */
 (() => {
   'use strict';
@@ -18,7 +19,8 @@
   const TICKETS = DATA.tickets;
   const TERMS = DATA.terms || [];
   const TERMS_PER_SESSION = 10;
-  const MODE_NAME = { gvs: 'ГВС', lvs: 'ЛВС', all: 'ГВС + ЛВС', terms: 'Термины' };
+  const CUSTOM_PER_HALF = 5;
+  const MODE_NAME = { gvs: 'ГВС', lvs: 'ЛВС', all: 'ГВС + ЛВС', terms: 'Термины', custom: 'Свой билет' };
   const DIFF_NAME = { easy: 'Лёгкий', hard: 'Хардкор' };
   const LETTERS = ['А', 'Б', 'В', 'Г'];
   const STATS_KEY = 'tests.stats.v1';
@@ -29,6 +31,7 @@
   const home = $('#screen-home');
   const play = $('#screen-play');
   const result = $('#screen-result');
+  const ref = $('#screen-ref');
 
   const state = {
     mode: 'gvs',
@@ -36,6 +39,7 @@
     ticketId: null,
     session: null,
     theme: 'paper',
+    refTab: 'glossary',
   };
 
   // ------------------------------------------------------------
@@ -74,8 +78,12 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  function idsBySubject(subject) {
+    return Object.keys(Q).filter(id => Q[id].s === subject);
+  }
+
   function show(screen) {
-    [home, play, result].forEach(s => s.classList.toggle('is-active', s === screen));
+    [home, play, result, ref].forEach(s => s.classList.toggle('is-active', s === screen));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -115,7 +123,7 @@
     let s = null;
     try { s = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) { s = null; }
     if (!s || typeof s !== 'object') s = {};
-    ['gvs', 'lvs', 'all', 'terms'].forEach(m => {
+    ['gvs', 'lvs', 'all', 'terms', 'custom'].forEach(m => {
       if (!s[m]) s[m] = { best: 0, runs: 0 };
     });
     return s;
@@ -136,12 +144,12 @@
 
   function renderStats() {
     const s = loadStats();
-    const runs = s.gvs.runs + s.lvs.runs + s.all.runs + s.terms.runs;
+    const runs = s.gvs.runs + s.lvs.runs + s.all.runs + s.terms.runs + s.custom.runs;
     const box = $('#stats');
     if (!runs) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = '';
-    [['gvs', 'ГВС'], ['lvs', 'ЛВС'], ['all', 'ГВС + ЛВС'], ['terms', 'Термины']].forEach(([m, name]) => {
+    [['gvs', 'ГВС'], ['lvs', 'ЛВС'], ['all', 'ГВС + ЛВС'], ['terms', 'Термины'], ['custom', 'Свой билет']].forEach(([m, name]) => {
       const cell = el('div', 'stat');
       cell.appendChild(el('span', 'stat-name', name));
       const v = s[m].runs
@@ -198,6 +206,12 @@
     if (state.mode === 'terms') {
       $('#startNote').textContent = 'Термины · ' + TERMS_PER_SESSION + ' вопросов из ' + TERMS.length + ' · хардкор';
       $('#btnStart').textContent = 'Начать тест по терминам';
+    } else if (state.mode === 'custom') {
+      const nL = Math.min(CUSTOM_PER_HALF, idsBySubject('lvs').length);
+      const nG = Math.min(CUSTOM_PER_HALF, idsBySubject('gvs').length);
+      $('#startNote').textContent = 'Свой билет · ' + DIFF_NAME[state.difficulty].toLowerCase()
+        + ' · ' + (nL + nG) + ' случайных вопросов (' + nL + ' ЛВС + ' + nG + ' ГВС)';
+      $('#btnStart').textContent = 'Собрать свой билет';
     } else {
       const n = state.mode === 'all' ? 10 : 5;
       $('#startNote').textContent = MODE_NAME[state.mode] + ' · ' + DIFF_NAME[state.difficulty].toLowerCase()
@@ -208,8 +222,8 @@
   }
 
   function renderHomeBlocks() {
-    const isTerms = state.mode === 'terms';
-    $('#ticketsBlock').hidden = isTerms;
+    const noTicket = state.mode === 'terms' || state.mode === 'custom';
+    $('#ticketsBlock').hidden = noTicket;
     renderDifficulty();
     renderStartNote();
   }
@@ -221,6 +235,52 @@
     renderHomeBlocks();
     renderStats();
     show(home);
+  }
+
+  // ------------------------------------------------------------
+  //  Справочник: глоссарий и таблицы
+  // ------------------------------------------------------------
+  function setRefTab(tab) {
+    state.refTab = tab;
+    document.querySelectorAll('#refTabs .tab').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    $('#tab-glossary').hidden = tab !== 'glossary';
+    $('#tab-ip').hidden = tab !== 'ip';
+  }
+
+  function renderGlossary(filter) {
+    const q = String(filter || '').trim().toLowerCase();
+    const box = $('#glossary');
+    box.innerHTML = '';
+    const list = TERMS.slice().sort((a, b) => a.t.localeCompare(b.t, 'ru'));
+    const matches = list.filter(t => {
+      if (!q) return true;
+      const def = t.o[t.c];
+      return (t.t + ' ' + def + ' ' + (t.e || '')).toLowerCase().includes(q);
+    });
+    matches.forEach(t => {
+      const card = el('article', 'gloss-item');
+      const head = el('div', 'gloss-head');
+      head.appendChild(el('h3', 'gloss-term', t.t));
+      head.appendChild(el('span', 'gloss-badge', 'термин'));
+      card.appendChild(head);
+      card.appendChild(el('p', 'gloss-def', t.o[t.c]));
+      if (t.e) card.appendChild(el('p', 'gloss-exp', t.e));
+      box.appendChild(card);
+    });
+    $('#glossaryEmpty').hidden = matches.length > 0;
+    $('#glossaryCount').textContent = q
+      ? 'найдено ' + matches.length + ' из ' + TERMS.length
+      : TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов']);
+  }
+
+  function openRef(tab) {
+    setRefTab(tab || 'glossary');
+    renderGlossary($('#glossarySearch').value);
+    show(ref);
   }
 
   // ------------------------------------------------------------
@@ -281,6 +341,10 @@
       specs = shuffle(opts.specs);
     } else if (mode === 'terms') {
       specs = shuffle(TERMS).slice(0, Math.min(TERMS_PER_SESSION, TERMS.length)).map(termSpec);
+    } else if (mode === 'custom') {
+      const ids = shuffle(idsBySubject('lvs')).slice(0, CUSTOM_PER_HALF)
+        .concat(shuffle(idsBySubject('gvs')).slice(0, CUSTOM_PER_HALF));
+      specs = shuffle(ids).map(id => ticketSpec(id, difficulty));
     } else {
       ticket = ticketId ? findTicket(ticketId) : randomTicket(currentId);
       let ids;
@@ -304,7 +368,9 @@
     };
 
     $('#pMode').textContent = MODE_NAME[mode] + (mode === 'terms' ? '' : ' · ' + DIFF_NAME[difficulty].toLowerCase());
-    $('#pTicker').textContent = ticket ? ticketTitle(ticket) : specs.length + ' из ' + TERMS.length;
+    $('#pTicker').textContent = ticket ? ticketTitle(ticket)
+      : mode === 'terms' ? specs.length + ' из ' + TERMS.length
+      : 'Свой билет';
     show(play);
     renderQuestion();
   }
@@ -462,7 +528,9 @@
     $('#btnRetryWrong').hidden = wrong.length === 0;
     $('#btnRetryWrong').textContent = 'Повторить ошибки (' + wrong.length + ')';
 
-    $('#btnAgain').textContent = s.mode === 'terms' ? 'Ещё термины' : 'Ещё билет';
+    $('#btnAgain').textContent = s.mode === 'terms' ? 'Ещё термины'
+      : s.mode === 'custom' ? 'Ещё свой билет'
+      : 'Ещё билет';
 
     renderReview();
     renderStats();
@@ -568,6 +636,16 @@
 
     $('#btnHome').addEventListener('click', goHome);
 
+    $('#btnRefBack').addEventListener('click', goHome);
+    $('#btnGlossary').addEventListener('click', () => openRef('glossary'));
+    $('#btnIp').addEventListener('click', () => openRef('ip'));
+    $('#refTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('.tab');
+      if (!b) return;
+      setRefTab(b.dataset.tab);
+    });
+    $('#glossarySearch').addEventListener('input', (e) => renderGlossary(e.target.value));
+
     document.addEventListener('keydown', (e) => {
       if (!play.classList.contains('is-active') || e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.toLowerCase();
@@ -590,6 +668,7 @@
   function init() {
     const total = Object.keys(Q).length;
     $('#dataInfo').textContent = total + ' вопросов · ' + TERMS.length + ' терминов · ' + TICKETS.length + ' билетов';
+    $('#refGlossNote').textContent = TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов']) + ' с определениями';
     try {
       const d = localStorage.getItem(DIFF_KEY);
       if (d === 'easy' || d === 'hard') state.difficulty = d;
@@ -599,6 +678,7 @@
     renderTickets();
     renderHomeBlocks();
     renderStats();
+    renderGlossary('');
     bind();
     show(home);
   }
