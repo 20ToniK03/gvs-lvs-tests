@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>
+/* Палитра до отрисовки — без вспышки */
+try {
+  var t = localStorage.getItem('tests.theme.v1');
+  if (t) document.documentElement.setAttribute('data-theme', t);
+} catch (e) {}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тесты по билетам · ГВС и ЛВС</title>
+<meta name="description" content="Тренажёр по экзаменационным билетам и терминам: 4 варианта ответа, один правильный. Режимы ГВС, ЛВС, ГВС + ЛВС и Термины, уровни «Лёгкий» и «Хардкор».">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232347d9'/%3E%3Ctext x='32' y='43' font-family='Georgia' font-size='30' fill='white' text-anchor='middle'%3EТ%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <button class="brand" id="brandBtn" type="button">
+      <span class="logo">Т</span>
+      <span class="brand-text"><strong>Тесты</strong><small>билеты · ГВС и ЛВС</small></span>
+    </button>
+    <div class="top-right">
+      <span class="hint" id="dataInfo"></span>
+      <button class="theme-toggle" id="btnTheme" type="button" title="Сменить палитру">
+        <span class="theme-ico" id="themeIco" aria-hidden="true">☀</span>
+        <span id="themeName">Бумага</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================= ГЛАВНЫЙ ЭКРАН ================= -->
+    <section id="screen-home" class="screen is-active">
+      <div class="hero">
+        <p class="eyebrow">Тренажёр по билетам</p>
+        <h1>Тесты по билетам</h1>
+        <p class="lead">Вопросы из десяти экзаменационных билетов и отдельный режим терминов. В каждом задании четыре похожих варианта и ровно один правильный. На уровне <b>«Хардкор»</b> все варианты — одно и то же предложение, отличаются только ключевые слова, поэтому угадать по длине ответа не получится.</p>
+      </div>
+
+      <div class="modes" id="modes">
+        <button class="mode is-on" data-mode="gvs" type="button">
+          <span class="mode-top"><span class="mode-ico">ГВС</span><span class="mode-count">5 вопросов</span></span>
+          <span class="mode-name">ГВС</span>
+          <span class="mode-desc">Вторая половина билета: глобальные сети</span>
+        </button>
+        <button class="mode" data-mode="lvs" type="button">
+          <span class="mode-top"><span class="mode-ico">ЛВС</span><span class="mode-count">5 вопросов</span></span>
+          <span class="mode-name">ЛВС</span>
+          <span class="mode-desc">Первая половина билета: локальные сети</span>
+        </button>
+        <button class="mode" data-mode="all" type="button">
+          <span class="mode-top"><span class="mode-ico">+</span><span class="mode-count">10 вопросов</span></span>
+          <span class="mode-name">ГВС + ЛВС</span>
+          <span class="mode-desc">Весь случайный билет целиком</span>
+        </button>
+        <button class="mode" data-mode="terms" type="button">
+          <span class="mode-top"><span class="mode-ico">Т</span><span class="mode-count">10 из 70</span></span>
+          <span class="mode-name">Термины</span>
+          <span class="mode-desc">Четыре определения, одно верное — только по ключевым словам</span>
+        </button>
+      </div>
+
+      <div class="diff-block" id="difficulty">
+        <div class="block-head">
+          <span class="label">Сложность</span>
+          <span class="fine" id="diffNote"></span>
+        </div>
+        <div class="diff-btns" id="diffBtns" role="group" aria-label="Уровень сложности">
+          <button class="diff is-on" data-diff="easy" type="button">
+            <b>Лёгкий</b>
+            <small>подробные варианты ответа</small>
+          </button>
+          <button class="diff" data-diff="hard" type="button">
+            <b>Хардкор</b>
+            <small>одно предложение, отличаются ключевые слова</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="tickets-block" id="ticketsBlock">
+        <div class="block-head">
+          <span class="label">Билет</span>
+          <span class="fine" id="ticketNote">выпадет случайный</span>
+        </div>
+        <div class="chips" id="ticketChips" role="group" aria-label="Выбор билета"></div>
+      </div>
+
+      <div class="start-row">
+        <button class="btn primary big" id="btnStart" type="button">Начать тест</button>
+        <span class="fine" id="startNote"></span>
+      </div>
+
+      <div class="stats" id="stats" hidden></div>
+
+      <p class="footnote">Каждый ответ проверяется сразу: правильный вариант подсвечивается зелёным, ошибка — красным, внизу появляется короткое пояснение. Ошибки можно сразу повторить отдельной сессией. В режиме терминов билет не выбирается — вопросы берутся из общего банка.</p>
+    </section>
+
+    <!-- ================= ПРОХОЖДЕНИЕ ================= -->
+    <section id="screen-play" class="screen">
+      <div class="play-head">
+        <button class="btn ghost small" id="btnExit" type="button">← Выйти</button>
+        <div class="play-meta">
+          <span class="chip" id="pMode">ГВС</span>
+          <span class="mono" id="pCount">1 / 5</span>
+        </div>
+        <span class="chip ghost" id="pTicker">Билет 14</span>
+      </div>
+      <div class="progress"><span id="bar"></span></div>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="chip subject" id="qSubject">ГВС</span>
+          <span class="qnum" id="qNum">01</span>
+        </div>
+        <h2 class="question" id="qText"></h2>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback" hidden></div>
+      </article>
+
+      <div class="play-foot">
+        <span class="fine" id="playHint">Выберите один вариант</span>
+        <button class="btn primary" id="btnNext" type="button" disabled>Далее</button>
+      </div>
+      <p class="kbd-hint">Клавиши: <b>1–4</b> или <b>А–Г</b> — выбор, <b>Enter</b> — далее</p>
+    </section>
+
+    <!-- ================= ИТОГИ ================= -->
+    <section id="screen-result" class="screen">
+      <div class="result-head">
+        <div class="ring" id="ring"><span id="rScore">—</span><small>%</small></div>
+        <div class="result-summary">
+          <p class="eyebrow" id="rMode">ГВС</p>
+          <h1 id="rTitle">Готово</h1>
+          <p class="lead" id="rLead"></p>
+        </div>
+      </div>
+
+      <div class="score-row" id="scoreRow"></div>
+
+      <div class="result-actions">
+        <button class="btn primary" id="btnAgain" type="button">Ещё билет</button>
+        <button class="btn" id="btnRetryWrong" type="button" hidden>Повторить ошибки</button>
+        <button class="btn ghost" id="btnHome" type="button">На главную</button>
+      </div>
+
+      <div class="review" id="review"></div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <span>Тесты · билеты ГВС и ЛВС · термины</span>
+    <span>87 вопросов · 70 терминов · 10 билетов</span>
+  </footer>
+</div>
+
+<script src="assets/js/tests.js"></script>
+<script src="assets/js/app.js" defer></script>
+</body>
+</html>

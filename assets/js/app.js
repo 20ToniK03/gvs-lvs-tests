@@ -1,0 +1,607 @@
+/* ============================================================
+   Тесты по билетам · ГВС и ЛВС + режим терминов
+   Логика: режимы ГВС / ЛВС / ГВС + ЛВС / Термины,
+   уровень «Лёгкий» и «Хардкор», 4 варианта, мгновенная
+   проверка, итоги, повтор ошибок, палитры и статистика.
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const DATA = window.TICKET_TESTS;
+  if (!DATA) {
+    document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">Не загружены данные тестов (assets/js/tests.js).</p>';
+    return;
+  }
+
+  const $ = (sel) => document.querySelector(sel);
+  const Q = DATA.questions;
+  const TICKETS = DATA.tickets;
+  const TERMS = DATA.terms || [];
+  const TERMS_PER_SESSION = 10;
+  const MODE_NAME = { gvs: 'ГВС', lvs: 'ЛВС', all: 'ГВС + ЛВС', terms: 'Термины' };
+  const DIFF_NAME = { easy: 'Лёгкий', hard: 'Хардкор' };
+  const LETTERS = ['А', 'Б', 'В', 'Г'];
+  const STATS_KEY = 'tests.stats.v1';
+  const THEME_KEY = 'tests.theme.v1';
+  const DIFF_KEY = 'tests.diff.v1';
+  const PUNCT = '.,:;!?)]»';
+
+  const home = $('#screen-home');
+  const play = $('#screen-play');
+  const result = $('#screen-result');
+
+  const state = {
+    mode: 'gvs',
+    difficulty: 'easy',
+    ticketId: null,
+    session: null,
+    theme: 'paper',
+  };
+
+  // ------------------------------------------------------------
+  //  Вспомогательные функции
+  // ------------------------------------------------------------
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function ticketTitle(t) {
+    if (!t) return '';
+    return t.id.endsWith('v2')
+      ? 'Билет ' + t.id.slice(0, -2) + ' (вар. 2)'
+      : 'Билет ' + t.id;
+  }
+
+  function findTicket(id) {
+    return TICKETS.find(t => t.id === id) || null;
+  }
+
+  function randomTicket(excludeId) {
+    const pool = TICKETS.filter(t => t.id !== excludeId);
+    const list = pool.length ? pool : TICKETS;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function show(screen) {
+    [home, play, result].forEach(s => s.classList.toggle('is-active', s === screen));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ------------------------------------------------------------
+  //  Палитра
+  // ------------------------------------------------------------
+  const THEMES = [
+    { id: 'paper', name: 'Бумага', ico: '☀' },
+    { id: 'cool', name: 'Прохлада', ico: '❄' },
+    { id: 'dark', name: 'Тёмная', ico: '☾' },
+  ];
+
+  function applyTheme(id) {
+    const t = THEMES.find(x => x.id === id) || THEMES[0];
+    state.theme = t.id;
+    if (t.id === 'paper') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t.id);
+    $('#themeName').textContent = t.name;
+    $('#themeIco').textContent = t.ico;
+    try { localStorage.setItem(THEME_KEY, t.id); } catch (e) { /* ignore */ }
+  }
+
+  function initTheme() {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+    applyTheme(THEMES.some(t => t.id === saved) ? saved : 'paper');
+    $('#btnTheme').addEventListener('click', () => {
+      const i = THEMES.findIndex(t => t.id === state.theme);
+      applyTheme(THEMES[(i + 1) % THEMES.length].id);
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  Статистика
+  // ------------------------------------------------------------
+  function loadStats() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = {};
+    ['gvs', 'lvs', 'all', 'terms'].forEach(m => {
+      if (!s[m]) s[m] = { best: 0, runs: 0 };
+    });
+    return s;
+  }
+
+  function saveStats(s) {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+  }
+
+  function plural(n, forms) {
+    const a = Math.abs(n) % 100;
+    const b = a % 10;
+    if (a > 10 && a < 20) return forms[2];
+    if (b === 1) return forms[0];
+    if (b >= 2 && b <= 4) return forms[1];
+    return forms[2];
+  }
+
+  function renderStats() {
+    const s = loadStats();
+    const runs = s.gvs.runs + s.lvs.runs + s.all.runs + s.terms.runs;
+    const box = $('#stats');
+    if (!runs) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '';
+    [['gvs', 'ГВС'], ['lvs', 'ЛВС'], ['all', 'ГВС + ЛВС'], ['terms', 'Термины']].forEach(([m, name]) => {
+      const cell = el('div', 'stat');
+      cell.appendChild(el('span', 'stat-name', name));
+      const v = s[m].runs
+        ? s[m].best + '% · ' + s[m].runs + ' ' + plural(s[m].runs, ['тест', 'теста', 'тестов'])
+        : '—';
+      cell.appendChild(el('span', 'stat-val', v));
+      box.appendChild(cell);
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  Главный экран
+  // ------------------------------------------------------------
+  function renderTickets() {
+    const box = $('#ticketChips');
+    box.innerHTML = '';
+    const mk = (id, label) => {
+      const b = el('button', 'chip-btn' + (state.ticketId === id ? ' is-on' : ''), label);
+      b.type = 'button';
+      b.dataset.ticket = id || '';
+      b.setAttribute('aria-pressed', String(state.ticketId === id));
+      box.appendChild(b);
+    };
+    mk(null, 'Случайный');
+    TICKETS.forEach(t => {
+      const label = t.id.endsWith('v2')
+        ? t.id.slice(0, -2) + ' (вар. 2)'
+        : t.id;
+      mk(t.id, label);
+    });
+  }
+
+  function renderMode() {
+    document.querySelectorAll('.mode').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.mode === state.mode);
+    });
+  }
+
+  function renderDifficulty() {
+    const isTerms = state.mode === 'terms';
+    const shown = isTerms ? 'hard' : state.difficulty;
+    $('#difficulty').classList.toggle('is-disabled', isTerms);
+    document.querySelectorAll('.diff').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.diff === shown);
+      b.disabled = isTerms;
+      b.setAttribute('aria-pressed', String(b.dataset.diff === shown));
+    });
+    $('#diffNote').textContent = isTerms ? 'термины всегда идут в хардкоре' : '';
+  }
+
+  function renderStartNote() {
+    const t = state.ticketId ? findTicket(state.ticketId) : null;
+    const where = t ? ticketTitle(t).toLowerCase() : 'случайный билет';
+    if (state.mode === 'terms') {
+      $('#startNote').textContent = 'Термины · ' + TERMS_PER_SESSION + ' вопросов из ' + TERMS.length + ' · хардкор';
+      $('#btnStart').textContent = 'Начать тест по терминам';
+    } else {
+      const n = state.mode === 'all' ? 10 : 5;
+      $('#startNote').textContent = MODE_NAME[state.mode] + ' · ' + DIFF_NAME[state.difficulty].toLowerCase()
+        + ' · ' + where + ' · ' + n + ' вопросов';
+      $('#btnStart').textContent = 'Начать тест';
+    }
+    $('#ticketNote').textContent = t ? 'выбран вручную' : 'выпадет случайный';
+  }
+
+  function renderHomeBlocks() {
+    const isTerms = state.mode === 'terms';
+    $('#ticketsBlock').hidden = isTerms;
+    renderDifficulty();
+    renderStartNote();
+  }
+
+  function goHome() {
+    state.session = null;
+    renderMode();
+    renderTickets();
+    renderHomeBlocks();
+    renderStats();
+    show(home);
+  }
+
+  // ------------------------------------------------------------
+  //  Данные вопроса
+  // ------------------------------------------------------------
+  function ticketSpec(id, difficulty) {
+    const q = Q[id];
+    if (difficulty === 'hard' && q.hard) {
+      return {
+        id,
+        subject: q.s === 'gvs' ? 'ГВС' : 'ЛВС',
+        text: q.q,
+        options: q.hard.o,
+        correct: q.hard.c,
+        explain: q.e,
+        parts: { lead: q.hard.lead, tail: q.hard.tail, v: q.hard.v },
+      };
+    }
+    return {
+      id,
+      subject: q.s === 'gvs' ? 'ГВС' : 'ЛВС',
+      text: q.q,
+      options: q.o,
+      correct: q.c,
+      explain: q.e,
+      parts: null,
+    };
+  }
+
+  function termSpec(t) {
+    return {
+      id: 'term:' + t.id,
+      subject: 'Термин',
+      text: 'Что означает термин «' + t.t + '»?',
+      options: t.o,
+      correct: t.c,
+      explain: t.e,
+      parts: null,
+    };
+  }
+
+  function makeItem(spec) {
+    const order = shuffle([0, 1, 2, 3]);
+    return { spec, order, correctPos: order.indexOf(spec.correct) };
+  }
+
+  // ------------------------------------------------------------
+  //  Сессия
+  // ------------------------------------------------------------
+  function startSession(mode, ticketId, opts) {
+    opts = opts || {};
+    const difficulty = opts.difficulty || state.difficulty;
+    const currentId = state.session && state.session.ticket ? state.session.ticket.id : null;
+    let ticket = null;
+    let specs = [];
+
+    if (opts.specs) {
+      specs = shuffle(opts.specs);
+    } else if (mode === 'terms') {
+      specs = shuffle(TERMS).slice(0, Math.min(TERMS_PER_SESSION, TERMS.length)).map(termSpec);
+    } else {
+      ticket = ticketId ? findTicket(ticketId) : randomTicket(currentId);
+      let ids;
+      if (mode === 'all') ids = shuffle(ticket.lvs).concat(shuffle(ticket.gvs));
+      else ids = shuffle(ticket[mode]);
+      specs = ids.map(id => ticketSpec(id, difficulty));
+    }
+
+    if (!specs.length) return;
+
+    state.mode = mode;
+    state.difficulty = difficulty;
+    state.session = {
+      mode,
+      difficulty,
+      ticket,
+      items: specs.map(makeItem),
+      answers: new Array(specs.length).fill(null),
+      idx: 0,
+      retry: !!opts.retry,
+    };
+
+    $('#pMode').textContent = MODE_NAME[mode] + (mode === 'terms' ? '' : ' · ' + DIFF_NAME[difficulty].toLowerCase());
+    $('#pTicker').textContent = ticket ? ticketTitle(ticket) : specs.length + ' из ' + TERMS.length;
+    show(play);
+    renderQuestion();
+  }
+
+  function fillOptionText(node, spec, orig) {
+    const parts = spec.parts;
+    if (!parts) {
+      node.textContent = spec.options[orig];
+      return;
+    }
+    const v = parts.v[orig];
+    node.appendChild(el('span', 'opt-common', parts.lead + ' '));
+    node.appendChild(el('span', 'opt-key', v));
+    if (parts.tail) {
+      const sep = PUNCT.indexOf(parts.tail[0]) >= 0 ? '' : ' ';
+      node.appendChild(el('span', 'opt-common', sep + parts.tail));
+    }
+  }
+
+  function renderQuestion() {
+    const s = state.session;
+    const item = s.items[s.idx];
+    const answered = s.answers[s.idx];
+    const n = s.items.length;
+
+    $('#qSubject').textContent = item.spec.subject;
+    $('#qNum').textContent = String(s.idx + 1).padStart(2, '0');
+    $('#pCount').textContent = (s.idx + 1) + ' / ' + n;
+    $('#bar').style.width = ((s.idx + (answered ? 1 : 0)) / n * 100) + '%';
+    $('#qText').textContent = item.spec.text;
+
+    const box = $('#options');
+    box.innerHTML = '';
+    box.classList.toggle('is-hard', !!item.spec.parts);
+    item.order.forEach((orig, pos) => {
+      const btn = el('button', 'opt');
+      btn.type = 'button';
+      btn.dataset.pos = String(pos);
+      const key = el('span', 'key', LETTERS[pos]);
+      const txt = el('span', 'opt-text');
+      fillOptionText(txt, item.spec, orig);
+      btn.appendChild(key);
+      btn.appendChild(txt);
+      box.appendChild(btn);
+    });
+
+    const fb = $('#feedback');
+    fb.hidden = true;
+    fb.className = 'feedback';
+    fb.innerHTML = '';
+
+    $('#btnNext').disabled = !answered;
+    $('#btnNext').textContent = s.idx === n - 1 ? 'Показать результат' : 'Далее';
+    $('#playHint').textContent = answered ? 'Ответ принят' : 'Выберите один вариант';
+
+    if (answered) paintAnswer(answered, false);
+  }
+
+  function paintAnswer(ans, focus) {
+    const item = state.session.items[state.session.idx];
+    const opts = document.querySelectorAll('#options .opt');
+    opts.forEach(btn => {
+      const pos = Number(btn.dataset.pos);
+      btn.disabled = true;
+      btn.classList.remove('is-correct', 'is-wrong', 'is-muted');
+      if (pos === item.correctPos) btn.classList.add('is-correct');
+      else if (pos === ans.pick) btn.classList.add('is-wrong');
+      else btn.classList.add('is-muted');
+    });
+
+    const fb = $('#feedback');
+    fb.hidden = false;
+    fb.innerHTML = '';
+    if (ans.ok) {
+      fb.className = 'feedback ok';
+      fb.appendChild(el('b', null, 'Верно'));
+      if (item.spec.explain) fb.appendChild(el('span', 'why', item.spec.explain));
+    } else {
+      fb.className = 'feedback err';
+      fb.appendChild(el('b', null, 'Неверно — правильный вариант подсвечен зелёным'));
+      if (item.spec.explain) fb.appendChild(el('span', 'why', item.spec.explain));
+    }
+    if (focus) fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function pickOption(pos) {
+    const s = state.session;
+    if (!s || s.answers[s.idx]) return;
+    const item = s.items[s.idx];
+    const ans = { pick: pos, ok: pos === item.correctPos };
+    s.answers[s.idx] = ans;
+    paintAnswer(ans, true);
+    $('#bar').style.width = ((s.idx + 1) / s.items.length * 100) + '%';
+    $('#btnNext').disabled = false;
+    $('#playHint').textContent = 'Ответ принят';
+  }
+
+  function nextQuestion() {
+    const s = state.session;
+    if (!s || !s.answers[s.idx]) return;
+    if (s.idx < s.items.length - 1) {
+      s.idx++;
+      renderQuestion();
+    } else {
+      finish();
+    }
+  }
+
+  // ------------------------------------------------------------
+  //  Итоги
+  // ------------------------------------------------------------
+  function verdict(percent) {
+    if (percent === 100) return 'Все ответы верные';
+    if (percent >= 80) return 'Отличный результат';
+    if (percent >= 60) return 'Неплохо, но есть пробелы';
+    if (percent >= 40) return 'Стоит повторить материал';
+    return 'Нужно разобрать тему заново';
+  }
+
+  function modeLabel(s) {
+    if (s.mode === 'terms') return 'Термины · хардкор';
+    return MODE_NAME[s.mode] + ' · ' + DIFF_NAME[s.difficulty]
+      + (s.ticket ? ' · ' + ticketTitle(s.ticket) : '');
+  }
+
+  function finish() {
+    const s = state.session;
+    const total = s.items.length;
+    let correct = 0;
+    s.answers.forEach(a => { if (a && a.ok) correct++; });
+    const percent = Math.round(correct / total * 100);
+
+    const st = loadStats();
+    const cur = st[s.mode];
+    cur.runs += 1;
+    if (percent > cur.best) cur.best = percent;
+    saveStats(st);
+
+    $('#ring').style.setProperty('--p', String(percent));
+    $('#rScore').textContent = String(percent);
+    $('#rMode').textContent = modeLabel(s);
+    $('#rTitle').textContent = verdict(percent);
+    $('#rLead').textContent = correct + ' из ' + total + ' правильных ответов';
+
+    const row = $('#scoreRow');
+    row.innerHTML = '';
+    [['Верно', correct], ['Ошибок', total - correct], ['Точность', percent + '%']].forEach(([name, val]) => {
+      const cell = el('div', 'score-cell');
+      cell.appendChild(el('span', 'stat-name', name));
+      cell.appendChild(el('b', null, String(val)));
+      row.appendChild(cell);
+    });
+
+    const wrong = s.items.filter((it, i) => !s.answers[i] || !s.answers[i].ok);
+    $('#btnRetryWrong').hidden = wrong.length === 0;
+    $('#btnRetryWrong').textContent = 'Повторить ошибки (' + wrong.length + ')';
+
+    $('#btnAgain').textContent = s.mode === 'terms' ? 'Ещё термины' : 'Ещё билет';
+
+    renderReview();
+    renderStats();
+    show(result);
+  }
+
+  function renderReview() {
+    const s = state.session;
+    const box = $('#review');
+    box.innerHTML = '';
+    s.items.forEach((item, i) => {
+      const ans = s.answers[i] || { pick: -1, ok: false };
+      const card = el('div', 'rev-item' + (ans.ok ? '' : ' bad'));
+      card.appendChild(el('p', 'rev-q', item.spec.text));
+
+      const you = el('div', 'rev-row you ' + (ans.ok ? 'ok' : 'bad'));
+      you.appendChild(el('span', 'rev-tag', 'Ваш ответ'));
+      const youVal = ans.pick >= 0 ? item.spec.options[item.order[ans.pick]] : '—';
+      you.appendChild(el('span', 'rev-val', youVal));
+      card.appendChild(you);
+
+      if (!ans.ok) {
+        const right = el('div', 'rev-row');
+        right.appendChild(el('span', 'rev-tag', 'Правильно'));
+        right.appendChild(el('span', 'rev-val', item.spec.options[item.spec.correct]));
+        card.appendChild(right);
+      }
+
+      if (item.spec.explain) card.appendChild(el('p', 'rev-exp', item.spec.explain));
+      box.appendChild(card);
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  События
+  // ------------------------------------------------------------
+  function bind() {
+    $('#modes').addEventListener('click', (e) => {
+      const b = e.target.closest('.mode');
+      if (!b) return;
+      state.mode = b.dataset.mode;
+      renderMode();
+      renderHomeBlocks();
+    });
+
+    $('#diffBtns').addEventListener('click', (e) => {
+      const b = e.target.closest('.diff');
+      if (!b || state.mode === 'terms') return;
+      state.difficulty = b.dataset.diff;
+      try { localStorage.setItem(DIFF_KEY, state.difficulty); } catch (err) { /* ignore */ }
+      renderDifficulty();
+      renderStartNote();
+    });
+
+    $('#ticketChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ticket]');
+      if (!b) return;
+      state.ticketId = b.dataset.ticket || null;
+      renderTickets();
+      renderStartNote();
+    });
+
+    $('#btnStart').addEventListener('click', () => startSession(state.mode, state.ticketId));
+
+    $('#options').addEventListener('click', (e) => {
+      const b = e.target.closest('.opt');
+      if (!b || b.disabled) return;
+      pickOption(Number(b.dataset.pos));
+    });
+
+    $('#btnNext').addEventListener('click', nextQuestion);
+
+    $('#btnExit').addEventListener('click', () => {
+      const s = state.session;
+      const answered = s ? s.answers.filter(Boolean).length : 0;
+      if (answered && !window.confirm('Выйти из теста? Ответы этой попытки не сохранятся.')) return;
+      goHome();
+    });
+
+    $('#brandBtn').addEventListener('click', () => {
+      if (state.session) goHome();
+      else show(home);
+    });
+
+    $('#btnAgain').addEventListener('click', () => {
+      state.ticketId = null;
+      renderTickets();
+      renderStartNote();
+      startSession(state.mode, null);
+    });
+
+    $('#btnRetryWrong').addEventListener('click', () => {
+      const s = state.session;
+      if (!s) return;
+      const wrong = s.items.filter((it, i) => !s.answers[i] || !s.answers[i].ok);
+      if (!wrong.length) return;
+      startSession(s.mode, s.ticket ? s.ticket.id : null, {
+        specs: wrong.map(it => it.spec),
+        retry: true,
+        difficulty: s.difficulty,
+      });
+    });
+
+    $('#btnHome').addEventListener('click', goHome);
+
+    document.addEventListener('keydown', (e) => {
+      if (!play.classList.contains('is-active') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const digit = '1234'.indexOf(key);
+      const letter = ['а', 'б', 'в', 'г'].indexOf(key);
+      const latin = 'abcd'.indexOf(key);
+      if (digit >= 0) { pickOption(digit); e.preventDefault(); }
+      else if (letter >= 0) { pickOption(letter); e.preventDefault(); }
+      else if (latin >= 0) { pickOption(latin); e.preventDefault(); }
+      else if (e.key === 'Enter') {
+        const btn = $('#btnNext');
+        if (!btn.disabled) { nextQuestion(); e.preventDefault(); }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------
+  //  Старт
+  // ------------------------------------------------------------
+  function init() {
+    const total = Object.keys(Q).length;
+    $('#dataInfo').textContent = total + ' вопросов · ' + TERMS.length + ' терминов · ' + TICKETS.length + ' билетов';
+    try {
+      const d = localStorage.getItem(DIFF_KEY);
+      if (d === 'easy' || d === 'hard') state.difficulty = d;
+    } catch (e) { /* ignore */ }
+    initTheme();
+    renderMode();
+    renderTickets();
+    renderHomeBlocks();
+    renderStats();
+    bind();
+    show(home);
+  }
+
+  init();
+})();
