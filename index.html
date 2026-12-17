@@ -39,7 +39,7 @@ try {
       <div class="hero">
         <p class="eyebrow">Тренажёр по билетам</p>
         <h1>Тесты по билетам</h1>
-        <p class="lead">Вопросы из десяти экзаменационных билетов и отдельный режим терминов. В каждом задании четыре похожих варианта и ровно один правильный. На уровне <b>«Хардкор»</b> все варианты — одно и то же предложение, отличаются только ключевые слова, поэтому угадать по длине ответа не получится. Внизу — <b>глоссарий</b> всех терминов и <b>таблицы IP-адресов</b>.</p>
+        <p class="lead">Вопросы из десяти экзаменационных билетов, отдельный режим терминов и блок <b>«Слитые»</b> — 46 билетов из PDF с ответами и картинками. В каждом задании четыре похожих варианта и ровно один правильный. На уровне <b>«Хардкор»</b> все варианты — одно и то же предложение, отличаются только ключевые слова, поэтому угадать по длине ответа не получится. Внизу — <b>глоссарий</b> всех терминов и <b>таблицы IP-адресов</b>.</p>
       </div>
 
       <div class="modes" id="modes">
@@ -59,14 +59,19 @@ try {
           <span class="mode-desc">Весь случайный билет целиком</span>
         </button>
         <button class="mode" data-mode="terms" type="button">
-          <span class="mode-top"><span class="mode-ico">Т</span><span class="mode-count">10 из 70</span></span>
+          <span class="mode-top"><span class="mode-ico">Т</span><span class="mode-count" id="termsCount">10 из 100</span></span>
           <span class="mode-name">Термины</span>
           <span class="mode-desc">Четыре определения, одно верное — только по ключевым словам</span>
         </button>
-        <button class="mode mode-wide" data-mode="custom" type="button">
+        <button class="mode mode-half" data-mode="custom" type="button">
           <span class="mode-top"><span class="mode-ico">СВ</span><span class="mode-count">10 вопросов</span></span>
           <span class="mode-name">Свой билет</span>
           <span class="mode-desc">Случайные 5 вопросов ЛВС и 5 вопросов ГВС из всего банка — каждый раз новый набор</span>
+        </button>
+        <button class="mode mode-half" data-mode="leak" id="modeLeak" type="button">
+          <span class="mode-top"><span class="mode-ico">СЛ</span><span class="mode-count" id="leakCount">46 билетов</span></span>
+          <span class="mode-name">Слитые</span>
+          <span class="mode-desc">Билеты из PDF: 455 вопросов с ответами, картинками и разбором — тест или изучение билета</span>
         </button>
       </div>
 
@@ -97,6 +102,7 @@ try {
 
       <div class="start-row">
         <button class="btn primary big" id="btnStart" type="button">Начать тест</button>
+        <button class="btn big" id="btnStudy" type="button" hidden>Изучать билет</button>
         <span class="fine" id="startNote"></span>
       </div>
 
@@ -115,7 +121,7 @@ try {
 
       <div class="stats" id="stats" hidden></div>
 
-      <p class="footnote">Каждый ответ проверяется сразу: правильный вариант подсвечивается зелёным, ошибка — красным, внизу появляется короткое пояснение. Ошибки можно сразу повторить отдельной сессией. В режимах «Термины» и «Свой билет» конкретный билет не выбирается — вопросы берутся из общего банка.</p>
+      <p class="footnote">Каждый ответ проверяется сразу: правильный вариант подсвечивается зелёным, ошибка — красным, внизу появляется короткое пояснение. Ошибки можно сразу повторить отдельной сессией. В режимах «Термины» и «Свой билет» конкретный билет не выбирается — вопросы берутся из общего банка. В «Слитых» можно выбрать билет из PDF и либо пройти тест в одном из двух уровней, либо открыть <b>изучение</b> — все вопросы билета с полным ответом и картинками.</p>
     </section>
 
     <!-- ================= ПРОХОЖДЕНИЕ ================= -->
@@ -136,6 +142,7 @@ try {
           <span class="qnum" id="qNum">01</span>
         </div>
         <h2 class="question" id="qText"></h2>
+        <div class="q-imgs" id="qImgs" hidden></div>
         <div class="options" id="options"></div>
         <div class="feedback" id="feedback" hidden></div>
       </article>
@@ -145,6 +152,30 @@ try {
         <button class="btn primary" id="btnNext" type="button" disabled>Далее</button>
       </div>
       <p class="kbd-hint">Клавиши: <b>1–4</b> или <b>А–Г</b> — выбор, <b>Enter</b> — далее</p>
+    </section>
+
+    <!-- ================= ИЗУЧЕНИЕ СЛИТОГО БИЛЕТА ================= -->
+    <section id="screen-study" class="screen">
+      <div class="play-head">
+        <button class="btn ghost small" id="btnStudyBack" type="button">← На главную</button>
+        <div class="play-meta">
+          <span class="chip">Слитые · разбор</span>
+          <span class="mono" id="sCount"></span>
+        </div>
+        <span class="chip ghost" id="sTicker">Билет</span>
+      </div>
+      <div class="study-head">
+        <div>
+          <p class="eyebrow">Слитые билеты · изучение</p>
+          <h1 id="sTitle">Билет</h1>
+          <p class="lead">Все вопросы билета с полными ответами из PDF и картинками. Сначала попробуйте ответить сами, потом откройте ответ.</p>
+        </div>
+        <div class="study-actions">
+          <button class="btn small" id="btnStudyToggleAll" type="button">Показать все ответы</button>
+          <button class="btn primary small" id="btnStudyTest" type="button">Пройти тест по билету</button>
+        </div>
+      </div>
+      <div class="study-list" id="studyList"></div>
     </section>
 
     <!-- ================= ИТОГИ ================= -->
@@ -286,11 +317,12 @@ try {
 
   <footer class="foot">
     <span>Тесты · билеты ГВС и ЛВС · термины · справочник</span>
-    <span>87 вопросов · 70 терминов · 10 билетов · 5 режимов</span>
+    <span id="footInfo">102 вопроса · 100 терминов · 10 билетов · 46 слитых билетов · 6 режимов</span>
   </footer>
 </div>
 
 <script src="assets/js/tests.js"></script>
+<script src="assets/js/leak.js"></script>
 <script src="assets/js/app.js" defer></script>
 </body>
 </html>

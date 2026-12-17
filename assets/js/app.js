@@ -18,11 +18,15 @@
   const Q = DATA.questions;
   const TICKETS = DATA.tickets;
   const TERMS = DATA.terms || [];
+  const LEAK_TICKETS = (window.LEAK_TESTS && window.LEAK_TESTS.tickets) || [];
+  const LEAK_TOTAL = LEAK_TICKETS.reduce((n, t) => n + t.items.length, 0);
+  const IMG_BASE = 'assets/img/leak/';
   const TERMS_PER_SESSION = 10;
   const CUSTOM_PER_HALF = 5;
-  const MODE_NAME = { gvs: 'ГВС', lvs: 'ЛВС', all: 'ГВС + ЛВС', terms: 'Термины', custom: 'Свой билет' };
+  const MODE_NAME = { gvs: 'ГВС', lvs: 'ЛВС', all: 'ГВС + ЛВС', terms: 'Термины', custom: 'Свой билет', leak: 'Слитые' };
   const DIFF_NAME = { easy: 'Лёгкий', hard: 'Хардкор' };
   const LETTERS = ['А', 'Б', 'В', 'Г'];
+  const STATS_MODES = [['gvs', 'ГВС'], ['lvs', 'ЛВС'], ['all', 'ГВС + ЛВС'], ['terms', 'Термины'], ['custom', 'Свой билет'], ['leak', 'Слитые']];
   const STATS_KEY = 'tests.stats.v1';
   const THEME_KEY = 'tests.theme.v1';
   const DIFF_KEY = 'tests.diff.v1';
@@ -32,11 +36,14 @@
   const play = $('#screen-play');
   const result = $('#screen-result');
   const ref = $('#screen-ref');
+  const study = $('#screen-study');
 
   const state = {
     mode: 'gvs',
     difficulty: 'easy',
     ticketId: null,
+    leakTicketId: null,
+    study: null,
     session: null,
     theme: 'paper',
     refTab: 'glossary',
@@ -78,12 +85,22 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  function findLeakTicket(id) {
+    return LEAK_TICKETS.find(t => t.id === id) || null;
+  }
+
+  function randomLeakTicket(excludeId) {
+    const pool = LEAK_TICKETS.filter(t => t.id !== excludeId);
+    const list = pool.length ? pool : LEAK_TICKETS;
+    return list[Math.floor(Math.random() * list.length)] || null;
+  }
+
   function idsBySubject(subject) {
     return Object.keys(Q).filter(id => Q[id].s === subject);
   }
 
   function show(screen) {
-    [home, play, result, ref].forEach(s => s.classList.toggle('is-active', s === screen));
+    [home, play, result, ref, study].forEach(s => s.classList.toggle('is-active', s === screen));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -123,7 +140,7 @@
     let s = null;
     try { s = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) { s = null; }
     if (!s || typeof s !== 'object') s = {};
-    ['gvs', 'lvs', 'all', 'terms', 'custom'].forEach(m => {
+    STATS_MODES.forEach(([m]) => {
       if (!s[m]) s[m] = { best: 0, runs: 0 };
     });
     return s;
@@ -144,12 +161,12 @@
 
   function renderStats() {
     const s = loadStats();
-    const runs = s.gvs.runs + s.lvs.runs + s.all.runs + s.terms.runs + s.custom.runs;
+    const runs = STATS_MODES.reduce((n, [m]) => n + s[m].runs, 0);
     const box = $('#stats');
     if (!runs) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = '';
-    [['gvs', 'ГВС'], ['lvs', 'ЛВС'], ['all', 'ГВС + ЛВС'], ['terms', 'Термины'], ['custom', 'Свой билет']].forEach(([m, name]) => {
+    STATS_MODES.forEach(([m, name]) => {
       const cell = el('div', 'stat');
       cell.appendChild(el('span', 'stat-name', name));
       const v = s[m].runs
@@ -166,6 +183,18 @@
   function renderTickets() {
     const box = $('#ticketChips');
     box.innerHTML = '';
+    if (state.mode === 'leak') {
+      const mkLeak = (id, label) => {
+        const b = el('button', 'chip-btn' + (state.leakTicketId === id ? ' is-on' : ''), label);
+        b.type = 'button';
+        b.dataset.leak = id || '';
+        b.setAttribute('aria-pressed', String(state.leakTicketId === id));
+        box.appendChild(b);
+      };
+      mkLeak(null, 'Случайный');
+      LEAK_TICKETS.forEach(t => mkLeak(t.id, t.id));
+      return;
+    }
     const mk = (id, label) => {
       const b = el('button', 'chip-btn' + (state.ticketId === id ? ' is-on' : ''), label);
       b.type = 'button';
@@ -197,10 +226,24 @@
       b.disabled = isTerms;
       b.setAttribute('aria-pressed', String(b.dataset.diff === shown));
     });
-    $('#diffNote').textContent = isTerms ? 'термины всегда идут в хардкоре' : '';
+    let note = '';
+    if (isTerms) note = 'термины всегда идут в хардкоре';
+    else if (state.mode === 'leak') note = 'хардкор — варианты одной длины, отличаются ключевыми деталями';
+    $('#diffNote').textContent = note;
   }
 
   function renderStartNote() {
+    $('#btnStudy').hidden = true;
+    if (state.mode === 'leak') {
+      const lt = state.leakTicketId ? findLeakTicket(state.leakTicketId) : null;
+      $('#startNote').textContent = 'Слитые · ' + DIFF_NAME[state.difficulty].toLowerCase() + ' · '
+        + (lt ? 'билет ' + lt.id + ' · ' + lt.items.length + ' вопросов' : 'случайный билет · 8–10 вопросов');
+      $('#btnStart').textContent = 'Начать тест по слитым';
+      $('#btnStudy').hidden = false;
+      $('#btnStudy').textContent = lt ? 'Изучать билет ' + lt.id : 'Изучать случайный билет';
+      $('#ticketNote').textContent = lt ? 'выбран вручную' : 'выпадет случайный';
+      return;
+    }
     const t = state.ticketId ? findTicket(state.ticketId) : null;
     const where = t ? ticketTitle(t).toLowerCase() : 'случайный билет';
     if (state.mode === 'terms') {
@@ -322,6 +365,34 @@
     };
   }
 
+  function leakSpec(it, difficulty) {
+    return {
+      id: 'leak:' + it.id,
+      subject: 'Слитые',
+      text: it.q,
+      options: difficulty === 'hard' ? it.h : it.e,
+      correct: 0,
+      explain: it.a,
+      parts: null,
+      imgs: it.imgs || [],
+    };
+  }
+
+  function appendImgs(container, imgs, cls) {
+    (imgs || []).forEach(name => {
+      const a = el('a', 'q-img' + (cls ? ' ' + cls : ''));
+      a.href = IMG_BASE + name;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const img = el('img');
+      img.src = IMG_BASE + name;
+      img.alt = 'Рисунок к вопросу';
+      img.loading = 'lazy';
+      a.appendChild(img);
+      container.appendChild(a);
+    });
+  }
+
   function makeItem(spec) {
     const order = shuffle([0, 1, 2, 3]);
     return { spec, order, correctPos: order.indexOf(spec.correct) };
@@ -333,18 +404,25 @@
   function startSession(mode, ticketId, opts) {
     opts = opts || {};
     const difficulty = opts.difficulty || state.difficulty;
-    const currentId = state.session && state.session.ticket ? state.session.ticket.id : null;
+    const prevTicket = state.session && state.session.ticket ? state.session.ticket.id : null;
+    const currentId = state.session && state.session.mode === mode ? prevTicket : null;
     let ticket = null;
     let specs = [];
 
     if (opts.specs) {
       specs = shuffle(opts.specs);
+      if (ticketId && mode === 'leak') ticket = findLeakTicket(ticketId);
+      else if (ticketId && mode !== 'terms' && mode !== 'custom') ticket = findTicket(ticketId);
     } else if (mode === 'terms') {
       specs = shuffle(TERMS).slice(0, Math.min(TERMS_PER_SESSION, TERMS.length)).map(termSpec);
     } else if (mode === 'custom') {
       const ids = shuffle(idsBySubject('lvs')).slice(0, CUSTOM_PER_HALF)
         .concat(shuffle(idsBySubject('gvs')).slice(0, CUSTOM_PER_HALF));
       specs = shuffle(ids).map(id => ticketSpec(id, difficulty));
+    } else if (mode === 'leak') {
+      ticket = ticketId ? findLeakTicket(ticketId) : randomLeakTicket(currentId);
+      if (!ticket) return;
+      specs = ticket.items.map(it => leakSpec(it, difficulty));
     } else {
       ticket = ticketId ? findTicket(ticketId) : randomTicket(currentId);
       let ids;
@@ -370,9 +448,63 @@
     $('#pMode').textContent = MODE_NAME[mode] + (mode === 'terms' ? '' : ' · ' + DIFF_NAME[difficulty].toLowerCase());
     $('#pTicker').textContent = ticket ? ticketTitle(ticket)
       : mode === 'terms' ? specs.length + ' из ' + TERMS.length
+      : mode === 'leak' ? 'Слитые'
       : 'Свой билет';
     show(play);
     renderQuestion();
+  }
+
+  function renderStudy() {
+    const ticket = state.study;
+    if (!ticket) return;
+    $('#sTitle').textContent = ticketTitle(ticket) + ' · ' + ticket.items.length + ' вопросов';
+    $('#sTicker').textContent = ticketTitle(ticket);
+    $('#sCount').textContent = ticket.items.length + ' вопросов';
+    $('#btnStudyToggleAll').textContent = 'Показать все ответы';
+    const list = $('#studyList');
+    list.innerHTML = '';
+    ticket.items.forEach(it => {
+      const card = el('article', 'study-item');
+      const top = el('div', 'study-top');
+      top.appendChild(el('span', 'chip subject', 'Вопрос ' + it.n));
+      card.appendChild(top);
+      card.appendChild(el('h2', 'study-q', it.q));
+      if (it.imgs && it.imgs.length) {
+        const imgs = el('div', 'q-imgs');
+        appendImgs(imgs, it.imgs);
+        card.appendChild(imgs);
+      }
+      const ans = el('div', 'study-ans');
+      ans.hidden = true;
+      ans.appendChild(el('p', 'study-a', it.a));
+      const btn = el('button', 'btn small study-toggle', 'Показать ответ');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        ans.hidden = !ans.hidden;
+        btn.textContent = ans.hidden ? 'Показать ответ' : 'Скрыть ответ';
+      });
+      card.appendChild(btn);
+      card.appendChild(ans);
+      list.appendChild(card);
+    });
+  }
+
+  function openStudy(ticket) {
+    if (!ticket) return;
+    state.study = ticket;
+    renderStudy();
+    show(study);
+  }
+
+  function toggleAllStudy() {
+    const items = document.querySelectorAll('#studyList .study-item');
+    if (!items.length) return;
+    const anyHidden = Array.from(items).some(c => c.querySelector('.study-ans').hidden);
+    items.forEach(c => {
+      c.querySelector('.study-ans').hidden = !anyHidden;
+      c.querySelector('.study-toggle').textContent = anyHidden ? 'Скрыть ответ' : 'Показать ответ';
+    });
+    $('#btnStudyToggleAll').textContent = anyHidden ? 'Скрыть все ответы' : 'Показать все ответы';
   }
 
   function fillOptionText(node, spec, orig) {
@@ -401,6 +533,11 @@
     $('#pCount').textContent = (s.idx + 1) + ' / ' + n;
     $('#bar').style.width = ((s.idx + (answered ? 1 : 0)) / n * 100) + '%';
     $('#qText').textContent = item.spec.text;
+    const imgsBox = $('#qImgs');
+    imgsBox.innerHTML = '';
+    const imgs = item.spec.imgs || [];
+    imgsBox.hidden = !imgs.length;
+    appendImgs(imgsBox, imgs);
 
     const box = $('#options');
     box.innerHTML = '';
@@ -530,6 +667,7 @@
 
     $('#btnAgain').textContent = s.mode === 'terms' ? 'Ещё термины'
       : s.mode === 'custom' ? 'Ещё свой билет'
+      : s.mode === 'leak' ? 'Ещё слитый билет'
       : 'Ещё билет';
 
     renderReview();
@@ -559,6 +697,11 @@
         card.appendChild(right);
       }
 
+      if (item.spec.imgs && item.spec.imgs.length) {
+        const imgs = el('div', 'rev-imgs');
+        appendImgs(imgs, item.spec.imgs, 'small');
+        card.appendChild(imgs);
+      }
       if (item.spec.explain) card.appendChild(el('p', 'rev-exp', item.spec.explain));
       box.appendChild(card);
     });
@@ -573,6 +716,7 @@
       if (!b) return;
       state.mode = b.dataset.mode;
       renderMode();
+      renderTickets();
       renderHomeBlocks();
     });
 
@@ -586,6 +730,13 @@
     });
 
     $('#ticketChips').addEventListener('click', (e) => {
+      const bl = e.target.closest('[data-leak]');
+      if (bl) {
+        state.leakTicketId = bl.dataset.leak || null;
+        renderTickets();
+        renderStartNote();
+        return;
+      }
       const b = e.target.closest('[data-ticket]');
       if (!b) return;
       state.ticketId = b.dataset.ticket || null;
@@ -593,7 +744,18 @@
       renderStartNote();
     });
 
-    $('#btnStart').addEventListener('click', () => startSession(state.mode, state.ticketId));
+    $('#btnStart').addEventListener('click', () => {
+      startSession(state.mode, state.mode === 'leak' ? state.leakTicketId : state.ticketId);
+    });
+
+    $('#btnStudy').addEventListener('click', () => {
+      openStudy(state.leakTicketId ? findLeakTicket(state.leakTicketId) : randomLeakTicket(null));
+    });
+    $('#btnStudyBack').addEventListener('click', goHome);
+    $('#btnStudyToggleAll').addEventListener('click', toggleAllStudy);
+    $('#btnStudyTest').addEventListener('click', () => {
+      if (state.study) startSession('leak', state.study.id);
+    });
 
     $('#options').addEventListener('click', (e) => {
       const b = e.target.closest('.opt');
@@ -616,7 +778,8 @@
     });
 
     $('#btnAgain').addEventListener('click', () => {
-      state.ticketId = null;
+      if (state.mode === 'leak') state.leakTicketId = null;
+      else state.ticketId = null;
       renderTickets();
       renderStartNote();
       startSession(state.mode, null);
@@ -667,8 +830,19 @@
   // ------------------------------------------------------------
   function init() {
     const total = Object.keys(Q).length;
-    $('#dataInfo').textContent = total + ' вопросов · ' + TERMS.length + ' терминов · ' + TICKETS.length + ' билетов';
+    $('#dataInfo').textContent = total + ' вопросов · ' + LEAK_TOTAL + ' в слитых · ' + TERMS.length + ' терминов · ' + TICKETS.length + ' билетов';
     $('#refGlossNote').textContent = TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов']) + ' с определениями';
+    $('#termsCount').textContent = TERMS_PER_SESSION + ' из ' + TERMS.length;
+    $('#footInfo').textContent = total + ' ' + plural(total, ['вопрос', 'вопроса', 'вопросов'])
+      + ' · ' + TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов'])
+      + ' · ' + TICKETS.length + ' билетов'
+      + ' · ' + LEAK_TICKETS.length + ' слитых ' + plural(LEAK_TICKETS.length, ['билет', 'билета', 'билетов'])
+      + ' · 6 режимов';
+    if (LEAK_TICKETS.length) {
+      $('#leakCount').textContent = LEAK_TICKETS.length + ' ' + plural(LEAK_TICKETS.length, ['билет', 'билета', 'билетов']);
+    } else {
+      $('#modeLeak').hidden = true;
+    }
     try {
       const d = localStorage.getItem(DIFF_KEY);
       if (d === 'easy' || d === 'hard') state.difficulty = d;

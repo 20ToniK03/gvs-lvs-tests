@@ -229,6 +229,9 @@ h1 { margin: 0; font-family: var(--serif); font-weight: 600; letter-spacing: -.0
 .mode-wide .mode-top { width: auto; gap: 8px; }
 .mode-wide .mode-desc { margin-left: auto; max-width: 430px; text-align: right; }
 
+/* режимы «Свой билет» и «Слитые» — половинками строки под сеткой */
+.mode-half { grid-column: span 2; }
+
 /* ---------------- сложность ---------------- */
 .diff-block {
   padding: 16px;
@@ -466,8 +469,26 @@ html[data-theme="dark"] .opt.is-wrong .key { color: #10141a; }
 .feedback.ok { border-color: var(--good); background: var(--good-soft); }
 .feedback.err { border-color: var(--bad); background: var(--bad-soft); }
 .feedback b { display: block; margin-bottom: 4px; }
-.feedback .why { color: var(--muted); }
+.feedback .why { color: var(--muted); white-space: pre-line; }
 .feedback.ok .why, .feedback.err .why { color: var(--ink); opacity: .8; }
+
+/* картинки из PDF в вопросах «Слитых» */
+.q-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.q-imgs[hidden] { display: none; }
+.q-img {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  line-height: 0;
+  transition: border-color .14s, box-shadow .14s;
+}
+.q-img:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+.q-img img { display: block; max-width: 100%; height: auto; max-height: 360px; width: auto; }
+.q-img.small img { max-height: 140px; }
+.rev-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 
 .play-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
 .kbd-hint { margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
@@ -530,7 +551,48 @@ html[data-theme="dark"] .opt.is-wrong .key { color: #10141a; }
 .rev-tag { flex-shrink: 0; width: 92px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
 .rev-row.you.bad .rev-val { color: var(--bad); }
 .rev-row.you.ok .rev-val { color: var(--good); }
-.rev-exp { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.rev-exp { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-line; }
+
+/* ---------------- изучение слитого билета ---------------- */
+.study-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.study-head > div:first-child { flex: 1; min-width: 240px; }
+.study-head h1 { font-size: clamp(26px, 4.5vw, 36px); line-height: 1.08; margin-bottom: 8px; }
+.study-head .lead { font-size: 15px; }
+.study-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.study-list { display: grid; gap: 14px; }
+.study-item {
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.study-top { margin-bottom: 8px; }
+.study-q {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: clamp(18px, 2.6vw, 21px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.study-item .q-imgs { margin-bottom: 12px; }
+.study-item .q-img img { max-height: 300px; }
+.study-toggle { margin-bottom: 0; }
+.study-ans {
+  margin-top: 12px;
+  padding: 13px 15px;
+  background: var(--good-soft);
+  border: 1px solid var(--good);
+  border-radius: 11px;
+}
+.study-a { margin: 0; font-size: 14.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------------- справочник: экран ---------------- */
 .ref-head {
@@ -661,6 +723,7 @@ pre, sup { font-family: inherit; }
 /* ---------------- адаптив ---------------- */
 @media (max-width: 720px) {
   .modes { grid-template-columns: 1fr; }
+  .mode-half { grid-column: auto; }
   .mode {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -683,6 +746,11 @@ pre, sup { font-family: inherit; }
   .hero h1 { font-size: 34px; }
   .start-row { align-items: stretch; flex-direction: column; gap: 10px; }
   .btn.big { width: 100%; }
+  .study-item { padding: 16px 14px; border-radius: 14px; }
+  .study-actions { width: 100%; }
+  .study-actions .btn { flex: 1; }
+  .q-img img { max-height: 260px; }
+  .q-imgs { gap: 8px; }
   .diff-btns { grid-template-columns: 1fr; }
   .card { padding: 18px 16px; border-radius: 16px; }
   .question { font-size: 20px; }

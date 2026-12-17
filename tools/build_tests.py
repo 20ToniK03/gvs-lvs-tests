@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Собирает assets/js/tests.js из выверенных вопросов, терминов и состава билетов.
+"""Собирает assets/js/tests.js из выверенных вопросов, терминов и состава билетов,
+а также запускает сборку блока «Слитые» (assets/js/leak.js).
 
 Источники:
-  tools/questions_authored.json — 87 вопросов с 4 вариантами (лёгкий уровень);
-  tools/hard_variants.json      — 87 наборов для хардкора (общее предложение,
+  tools/questions_authored.json — вопросы с 4 вариантами (лёгкий уровень);
+  tools/hard_variants.json      — наборы для хардкора (общее предложение,
                                   отличаются только ключевые слова);
   tools/terms.json              — банк терминов: 4 определения, одно верное;
-  tools/questions_source.json   — карта «билет → вопрос» (собрана из data.js).
+  tools/questions_source.json   — карта «билет → вопрос» (собрана из data.js);
+  tools/leak_source.json + tools/leak_variants.json — блок «Слитые» (build_leak.py).
 
 Запуск:  python tools/build_tests.py
 """
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'tools', 'questions_authored.json')
@@ -165,8 +169,10 @@ def main():
     extra = set(questions) - source_ids
     if missing:
         fail('нет вопросов для: ' + ', '.join(sorted(missing)))
-    if extra:
-        fail('лишние вопросы: ' + ', '.join(sorted(extra)))
+    # Вопросы вне билетов (протоколы, блокчейн, семантика) — бонусный банк:
+    # они не входят в билеты, но доступны в режиме «Свой билет».
+    for qid in extra:
+        questions[qid]['bonus'] = True
 
     hard = make_hard(hard_items, questions)
     for qid, h in hard.items():
@@ -209,6 +215,10 @@ def main():
           % (len(questions), gvs, lvs, len(hard), len(terms), len(ticket_list),
              len(js.encode('utf-8')) / 1024))
     length_report(hard, terms)
+
+    # Блок «Слитые» (assets/js/leak.js) собирается из leak_source.json + leak_variants.json.
+    import build_leak
+    build_leak.build()
 
 
 if __name__ == '__main__':
