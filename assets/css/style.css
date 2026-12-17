@@ -593,6 +593,9 @@ html[data-theme="dark"] .opt.is-wrong .key { color: #10141a; }
   border-radius: 11px;
 }
 .study-a { margin: 0; font-size: 14.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.study-more { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.study-more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.study-more-text { margin: 8px 0 0; font-size: 13px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: var(--muted); }
 
 /* ---------------- справочник: экран ---------------- */
 .ref-head {

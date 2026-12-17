@@ -419,7 +419,7 @@
       text: it.q,
       options: opts,
       correct: 0,
-      explain: it.a,
+      explain: it.k,
       parts: null,
       imgs: it.imgs || [],
     };
@@ -528,7 +528,14 @@
       }
       const ans = el('div', 'study-ans');
       ans.hidden = true;
-      ans.appendChild(el('p', 'study-a', it.a));
+      ans.appendChild(el('p', 'study-a', it.k || it.a));
+      if (it.a && it.k && it.a !== it.k) {
+        const more = el('details', 'study-more');
+        const sum = el('summary', null, 'Полный ответ из PDF');
+        more.appendChild(sum);
+        more.appendChild(el('p', 'study-more-text', it.a));
+        ans.appendChild(more);
+      }
       const btn = el('button', 'btn small study-toggle', 'Показать ответ');
       btn.type = 'button';
       btn.addEventListener('click', () => {
