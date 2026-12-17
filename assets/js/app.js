@@ -339,25 +339,50 @@
       head.appendChild(el('span', 'gloss-badge', '(Билет ' + x.ticket + ')'));
       card.appendChild(head);
       card.appendChild(el('p', 'gloss-def', x.q));
+
+      const wrap = el('div', 'leak-gvs-ans-wrap');
+      wrap.hidden = true;
       if (x.k) {
         const ans = el('div', 'leak-gvs-ans');
         ans.appendChild(el('span', 'leak-gvs-ans-label', 'Ответ: '));
         ans.appendChild(el('span', 'leak-gvs-ans-text', x.k));
-        card.appendChild(ans);
+        wrap.appendChild(ans);
       }
       if (x.a && x.a !== x.k) {
         const more = el('details', 'study-more');
         const sum = el('summary', null, 'Полный ответ из PDF');
         more.appendChild(sum);
         more.appendChild(el('p', 'study-more-text', x.a));
-        card.appendChild(more);
+        wrap.appendChild(more);
       }
+
+      const btn = el('button', 'btn small leak-gvs-toggle', 'Показать ответ');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        wrap.hidden = !wrap.hidden;
+        btn.textContent = wrap.hidden ? 'Показать ответ' : 'Скрыть ответ';
+      });
+
+      card.appendChild(btn);
+      card.appendChild(wrap);
       box.appendChild(card);
     });
     $('#leakGvsEmpty').hidden = matches.length > 0;
     $('#leakGvsCount').textContent = q
       ? 'найдено ' + matches.length + ' из ' + LEAK_GVS.length
       : LEAK_GVS.length + ' ' + plural(LEAK_GVS.length, ['вопрос', 'вопроса', 'вопросов']);
+    $('#btnLeakGvsToggle').textContent = 'Раскрыть все ответы';
+  }
+
+  function toggleLeakGvs() {
+    const cards = document.querySelectorAll('#leakGvsList .gloss-item');
+    if (!cards.length) return;
+    const anyHidden = Array.from(cards).some(c => c.querySelector('.leak-gvs-ans-wrap').hidden);
+    cards.forEach(c => {
+      c.querySelector('.leak-gvs-ans-wrap').hidden = !anyHidden;
+      c.querySelector('.leak-gvs-toggle').textContent = anyHidden ? 'Скрыть ответ' : 'Показать ответ';
+    });
+    $('#btnLeakGvsToggle').textContent = anyHidden ? 'Скрыть все ответы' : 'Раскрыть все ответы';
   }
 
   function renderGlossary(filter) {
@@ -918,6 +943,7 @@
     });
     $('#glossarySearch').addEventListener('input', (e) => renderGlossary(e.target.value));
     $('#leakGvsSearch').addEventListener('input', (e) => renderLeakGvs(e.target.value));
+    $('#btnLeakGvsToggle').addEventListener('click', toggleLeakGvs);
 
     document.addEventListener('keydown', (e) => {
       if (!play.classList.contains('is-active') || e.ctrlKey || e.metaKey || e.altKey) return;

@@ -329,11 +329,14 @@ try {
       <div id="tab-leak-gvs" class="ref-pane" hidden>
         <div class="ref-intro">
           <h1>Слитые · вопросы ГВС</h1>
-          <p class="lead">Все вопросы по глобальным сетям (вопросы 6–10) из слитых билетов. В скобках — номер билета.</p>
+          <p class="lead">Все вопросы по глобальным сетям (вопросы 6–10) из слитых билетов. В скобках — номер билета. Ответы скрыты — раскройте кнопкой.</p>
         </div>
         <div class="search-row">
           <input id="leakGvsSearch" type="search" placeholder="Поиск по вопросу" autocomplete="off" aria-label="Поиск по вопросам ГВС">
           <span class="fine" id="leakGvsCount"></span>
+        </div>
+        <div class="study-actions" style="margin-bottom: 14px;">
+          <button class="btn small" id="btnLeakGvsToggle" type="button">Раскрыть все ответы</button>
         </div>
         <div class="glossary" id="leakGvsList"></div>
         <p class="fine" id="leakGvsEmpty" hidden>Ничего не найдено. Попробуйте другой запрос.</p>

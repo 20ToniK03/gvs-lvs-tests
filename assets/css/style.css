@@ -678,6 +678,8 @@ html[data-theme="dark"] .tab.is-on { color: #10141a; }
 .leak-gvs-ans { margin: 10px 0 0; padding: 10px 12px; background: var(--good-soft); border-left: 3px solid var(--good); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.5; }
 .leak-gvs-ans-label { font-weight: 700; color: var(--good); }
 .leak-gvs-ans-text { color: var(--ink); }
+.leak-gvs-toggle { margin-top: 10px; }
+.leak-gvs-ans-wrap { margin-top: 4px; }
 
 .table-wrap {
   overflow-x: auto;
