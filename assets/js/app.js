@@ -20,6 +20,7 @@
   const TERMS = DATA.terms || [];
   const LEAK_TICKETS = (window.LEAK_TESTS && window.LEAK_TESTS.tickets) || [];
   const LEAK_TOTAL = LEAK_TICKETS.reduce((n, t) => n + t.items.length, 0);
+  const LEAK_GVS = LEAK_TICKETS.flatMap(t => t.items.filter(it => it.n >= 6).map(it => ({ ticket: t.id, q: it.q })));
   const IMG_BASE = 'assets/img/leak/';
   const TERMS_PER_SESSION = 10;
   const CUSTOM_PER_HALF = 5;
@@ -324,6 +325,26 @@
     });
     $('#tab-glossary').hidden = tab !== 'glossary';
     $('#tab-ip').hidden = tab !== 'ip';
+    $('#tab-leak-gvs').hidden = tab !== 'leak-gvs';
+  }
+
+  function renderLeakGvs(filter) {
+    const q = String(filter || '').trim().toLowerCase();
+    const box = $('#leakGvsList');
+    box.innerHTML = '';
+    const matches = LEAK_GVS.filter(x => !q || x.q.toLowerCase().includes(q));
+    matches.forEach(x => {
+      const card = el('article', 'gloss-item');
+      const head = el('div', 'gloss-head');
+      head.appendChild(el('span', 'gloss-badge', '(Билет ' + x.ticket + ')'));
+      card.appendChild(head);
+      card.appendChild(el('p', 'gloss-def', x.q));
+      box.appendChild(card);
+    });
+    $('#leakGvsEmpty').hidden = matches.length > 0;
+    $('#leakGvsCount').textContent = q
+      ? 'найдено ' + matches.length + ' из ' + LEAK_GVS.length
+      : LEAK_GVS.length + ' ' + plural(LEAK_GVS.length, ['вопрос', 'вопроса', 'вопросов']);
   }
 
   function renderGlossary(filter) {
@@ -355,6 +376,7 @@
   function openRef(tab) {
     setRefTab(tab || 'glossary');
     renderGlossary($('#glossarySearch').value);
+    renderLeakGvs($('#leakGvsSearch').value);
     show(ref);
   }
 
@@ -875,12 +897,14 @@
     $('#btnRefBack').addEventListener('click', goHome);
     $('#btnGlossary').addEventListener('click', () => openRef('glossary'));
     $('#btnIp').addEventListener('click', () => openRef('ip'));
+    $('#btnLeakGvs').addEventListener('click', () => openRef('leak-gvs'));
     $('#refTabs').addEventListener('click', (e) => {
       const b = e.target.closest('.tab');
       if (!b) return;
       setRefTab(b.dataset.tab);
     });
     $('#glossarySearch').addEventListener('input', (e) => renderGlossary(e.target.value));
+    $('#leakGvsSearch').addEventListener('input', (e) => renderLeakGvs(e.target.value));
 
     document.addEventListener('keydown', (e) => {
       if (!play.classList.contains('is-active') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -905,6 +929,7 @@
     const total = Object.keys(Q).length;
     $('#dataInfo').textContent = total + ' вопросов · ' + LEAK_TOTAL + ' в слитых · ' + TERMS.length + ' терминов · ' + TICKETS.length + ' билетов';
     $('#refGlossNote').textContent = TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов']) + ' с определениями';
+    $('#refLeakGvsNote').textContent = LEAK_GVS.length + ' ' + plural(LEAK_GVS.length, ['вопрос', 'вопроса', 'вопросов']) + ' ГВС из слитых билетов';
     $('#termsCount').textContent = TERMS_PER_SESSION + ' из ' + TERMS.length;
     $('#footInfo').textContent = total + ' ' + plural(total, ['вопрос', 'вопроса', 'вопросов'])
       + ' · ' + TERMS.length + ' ' + plural(TERMS.length, ['термин', 'термина', 'терминов'])

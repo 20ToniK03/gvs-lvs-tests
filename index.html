@@ -125,6 +125,11 @@ try {
           <span class="ref-text"><b>IP-адреса и маски</b><small>классы A–E, серые диапазоны, CIDR</small></span>
           <span class="ref-arrow" aria-hidden="true">→</span>
         </button>
+        <button class="ref-link" id="btnLeakGvs" type="button">
+          <span class="ref-ico">ГВС</span>
+          <span class="ref-text"><b>Слитые · вопросы ГВС</b><small id="refLeakGvsNote">все вопросы глобальных сетей из билетов</small></span>
+          <span class="ref-arrow" aria-hidden="true">→</span>
+        </button>
       </div>
 
       <div class="stats" id="stats" hidden></div>
@@ -215,6 +220,7 @@ try {
         <div class="tabs" id="refTabs" role="tablist" aria-label="Разделы справочника">
           <button class="tab is-on" data-tab="glossary" type="button" role="tab" aria-selected="true">Глоссарий</button>
           <button class="tab" data-tab="ip" type="button" role="tab" aria-selected="false">IP-адреса</button>
+          <button class="tab" data-tab="leak-gvs" type="button" role="tab" aria-selected="false">Слитые · ГВС</button>
         </div>
       </div>
 
@@ -318,6 +324,19 @@ try {
           <b>Как считать:</b> адресов в подсети — 2<sup>(32 − префикс)</sup>, хостов — столько же минус 2 (адрес сети и широковещательный). Исключения: /31 (2 адреса, 2 хоста для point-to-point) и /32 (один адрес, маршрут к хосту).
         </div>
         <p class="fine">Пример: /27 — это 2<sup>5</sup> = 32 адреса и 30 хостов, шаг подсетей 32: .0, .32, .64, .96 …</p>
+      </div>
+
+      <div id="tab-leak-gvs" class="ref-pane" hidden>
+        <div class="ref-intro">
+          <h1>Слитые · вопросы ГВС</h1>
+          <p class="lead">Все вопросы по глобальным сетям (вопросы 6–10) из слитых билетов. В скобках — номер билета.</p>
+        </div>
+        <div class="search-row">
+          <input id="leakGvsSearch" type="search" placeholder="Поиск по вопросу" autocomplete="off" aria-label="Поиск по вопросам ГВС">
+          <span class="fine" id="leakGvsCount"></span>
+        </div>
+        <div class="glossary" id="leakGvsList"></div>
+        <p class="fine" id="leakGvsEmpty" hidden>Ничего не найдено. Попробуйте другой запрос.</p>
       </div>
     </section>
 
