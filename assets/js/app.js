@@ -43,6 +43,7 @@
     difficulty: 'easy',
     ticketId: null,
     leakTicketId: null,
+    leakSection: 'all',
     study: null,
     session: null,
     theme: 'paper',
@@ -93,6 +94,15 @@
     const pool = LEAK_TICKETS.filter(t => t.id !== excludeId);
     const list = pool.length ? pool : LEAK_TICKETS;
     return list[Math.floor(Math.random() * list.length)] || null;
+  }
+
+  const LEAK_SECTIONS = [['all', 'Весь билет'], ['lvs', 'ЛВС (1–5)'], ['gvs', 'ГВС (6–10)']];
+
+  function leakSectionItems(ticket, section) {
+    if (!ticket) return [];
+    if (section === 'lvs') return ticket.items.filter(it => it.n <= 5);
+    if (section === 'gvs') return ticket.items.filter(it => it.n >= 6);
+    return ticket.items;
   }
 
   function idsBySubject(subject) {
@@ -236,8 +246,10 @@
     $('#btnStudy').hidden = true;
     if (state.mode === 'leak') {
       const lt = state.leakTicketId ? findLeakTicket(state.leakTicketId) : null;
-      $('#startNote').textContent = 'Слитые · ' + DIFF_NAME[state.difficulty].toLowerCase() + ' · '
-        + (lt ? 'билет ' + lt.id + ' · ' + lt.items.length + ' вопросов' : 'случайный билет · 8–10 вопросов');
+      const n = lt ? leakSectionItems(lt, state.leakSection).length : (state.leakSection === 'all' ? '8–10' : '5');
+      const sec = LEAK_SECTIONS.find(s => s[0] === state.leakSection)[1];
+      $('#startNote').textContent = 'Слитые · ' + sec + ' · ' + DIFF_NAME[state.difficulty].toLowerCase()
+        + ' · ' + (lt ? 'билет ' + lt.id + ' · ' + n + ' вопросов' : 'случайный билет · ' + n + ' вопросов');
       $('#btnStart').textContent = 'Начать тест по слитым';
       $('#btnStudy').hidden = false;
       $('#btnStudy').textContent = lt ? 'Изучать билет ' + lt.id : 'Изучать случайный билет';
@@ -264,9 +276,29 @@
     $('#ticketNote').textContent = t ? 'выбран вручную' : 'выпадет случайный';
   }
 
+  function renderLeakSection() {
+    const box = $('#leakSection');
+    const show = state.mode === 'leak';
+    box.hidden = !show;
+    if (!show) return;
+    const chips = $('#leakSectionChips');
+    chips.innerHTML = '';
+    LEAK_SECTIONS.forEach(([id, label]) => {
+      const b = el('button', 'chip-btn' + (state.leakSection === id ? ' is-on' : ''), label);
+      b.type = 'button';
+      b.dataset.section = id;
+      b.setAttribute('aria-pressed', String(state.leakSection === id));
+      chips.appendChild(b);
+    });
+    const lt = state.leakTicketId ? findLeakTicket(state.leakTicketId) : null;
+    const n = lt ? leakSectionItems(lt, state.leakSection).length : null;
+    $('#leakSectionNote').textContent = lt ? 'в билете ' + lt.id + ': ' + n + ' вопросов' : 'ЛВС — вопросы 1–5, ГВС — 6–10';
+  }
+
   function renderHomeBlocks() {
     const noTicket = state.mode === 'terms' || state.mode === 'custom';
     $('#ticketsBlock').hidden = noTicket;
+    renderLeakSection();
     renderDifficulty();
     renderStartNote();
   }
@@ -365,17 +397,34 @@
     };
   }
 
+  function hardParts(opts) {
+    const n = opts.length;
+    if (n < 2) return null;
+    const minLen = Math.min(...opts.map(o => o.length));
+    let i = 0;
+    while (i < minLen && opts.every(o => o[i] === opts[0][i])) i++;
+    let j = 0;
+    while (j < minLen - i && opts.every(o => o[o.length - 1 - j] === opts[0][opts[0].length - 1 - j])) j++;
+    const lead = opts[0].slice(0, i);
+    const tail = opts[0].slice(opts[0].length - j);
+    const v = opts.map(o => o.slice(i, o.length - j));
+    return { lead, tail, v };
+  }
+
   function leakSpec(it, difficulty) {
-    return {
+    const opts = difficulty === 'hard' ? it.h : it.e;
+    const spec = {
       id: 'leak:' + it.id,
       subject: 'Слитые',
       text: it.q,
-      options: difficulty === 'hard' ? it.h : it.e,
+      options: opts,
       correct: 0,
       explain: it.a,
       parts: null,
       imgs: it.imgs || [],
     };
+    if (difficulty === 'hard') spec.parts = hardParts(opts);
+    return spec;
   }
 
   function appendImgs(container, imgs, cls) {
@@ -422,7 +471,7 @@
     } else if (mode === 'leak') {
       ticket = ticketId ? findLeakTicket(ticketId) : randomLeakTicket(currentId);
       if (!ticket) return;
-      specs = ticket.items.map(it => leakSpec(it, difficulty));
+      specs = leakSectionItems(ticket, opts.section || state.leakSection).map(it => leakSpec(it, difficulty));
     } else {
       ticket = ticketId ? findTicket(ticketId) : randomTicket(currentId);
       let ids;
@@ -438,6 +487,7 @@
     state.session = {
       mode,
       difficulty,
+      section: mode === 'leak' ? (opts.section || state.leakSection) : null,
       ticket,
       items: specs.map(makeItem),
       answers: new Array(specs.length).fill(null),
@@ -445,7 +495,9 @@
       retry: !!opts.retry,
     };
 
-    $('#pMode').textContent = MODE_NAME[mode] + (mode === 'terms' ? '' : ' · ' + DIFF_NAME[difficulty].toLowerCase());
+    $('#pMode').textContent = mode === 'leak'
+      ? 'Слитые · ' + LEAK_SECTIONS.find(s => s[0] === (opts.section || state.leakSection))[1].toLowerCase() + ' · ' + DIFF_NAME[difficulty].toLowerCase()
+      : MODE_NAME[mode] + (mode === 'terms' ? '' : ' · ' + DIFF_NAME[difficulty].toLowerCase());
     $('#pTicker').textContent = ticket ? ticketTitle(ticket)
       : mode === 'terms' ? specs.length + ' из ' + TERMS.length
       : mode === 'leak' ? 'Слитые'
@@ -629,6 +681,11 @@
 
   function modeLabel(s) {
     if (s.mode === 'terms') return 'Термины · хардкор';
+    if (s.mode === 'leak') {
+      const sec = LEAK_SECTIONS.find(x => x[0] === s.section);
+      return 'Слитые · ' + (sec ? sec[1] : 'Весь билет') + ' · ' + DIFF_NAME[s.difficulty]
+        + (s.ticket ? ' · ' + ticketTitle(s.ticket) : '');
+    }
     return MODE_NAME[s.mode] + ' · ' + DIFF_NAME[s.difficulty]
       + (s.ticket ? ' · ' + ticketTitle(s.ticket) : '');
   }
@@ -734,6 +791,7 @@
       if (bl) {
         state.leakTicketId = bl.dataset.leak || null;
         renderTickets();
+        renderLeakSection();
         renderStartNote();
         return;
       }
@@ -741,6 +799,14 @@
       if (!b) return;
       state.ticketId = b.dataset.ticket || null;
       renderTickets();
+      renderStartNote();
+    });
+
+    $('#leakSectionChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-section]');
+      if (!b) return;
+      state.leakSection = b.dataset.section;
+      renderLeakSection();
       renderStartNote();
     });
 

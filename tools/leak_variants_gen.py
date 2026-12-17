@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Генератор вариантов для блока «Слитые» (tools/leak_source.json -> tools/leak_variants.json).
+"""Генератор вариантов для блока «Слитые» (tools/leak_keys.json + leak_source.json -> leak_variants.json).
 
 Для каждого вопроса:
-  • key  — короткий правильный ответ (первое предложение ответа PDF);
+  • key  — лаконичный правильный ответ (из tools/leak_keys.json);
   • e    — «Лёгкий»: правильный key + 3 правдоподобных ответа из других вопросов;
   • h    — «Хардкор»: то же предложение, но в трёх вариантах изменены ключевые
            детали (числа, единицы, аббревиатуры, термины, отрицания).
@@ -18,10 +18,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from leak_groups import EXTRA_GROUPS, NUM_PLAIN  # noqa: E402
-from leak_manual import MANUAL_ADD, KEY_OVERRIDE  # noqa: E402
+from leak_manual import MANUAL_ADD  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'tools', 'leak_source.json')
+KEYS = os.path.join(ROOT, 'tools', 'leak_keys.json')
 OUT = os.path.join(ROOT, 'tools', 'leak_variants.json')
 
 # ----------------------------------------------------------------------------
@@ -347,7 +348,7 @@ NUM_ALTS = {
 # ----------------------------------------------------------------------------
 #  Извлечение короткого ответа key из полного ответа PDF.
 # ----------------------------------------------------------------------------
-MAX_KEY = 280
+MAX_KEY = 150
 SENT_END = re.compile(r'[.!?](?=\s+[A-ZА-ЯЁ«"(0-9•\-–—]|\s*$)')
 
 
@@ -666,12 +667,13 @@ def pick_easy(qid, key, pool, ticket_keys):
 
 def main():
     src = json.load(open(SRC, encoding='utf-8'))
+    keys = json.load(open(KEYS, encoding='utf-8'))
     items = []
     ticket_of = {}
     for t in src['tickets']:
         for it in t['items']:
             qid = 'L%s_%d' % (t['id'], it['n'])
-            key = KEY_OVERRIDE.get(qid) or make_key(it['a'])
+            key = keys.get(qid, '').strip()
             items.append({'id': qid, 'ticket': t['id'], 'n': it['n'], 'key': key, 'w': words(key)})
             ticket_of[qid] = t['id']
 
