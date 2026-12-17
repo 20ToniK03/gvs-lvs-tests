@@ -347,39 +347,45 @@ NUM_ALTS = {
 # ----------------------------------------------------------------------------
 #  Извлечение короткого ответа key из полного ответа PDF.
 # ----------------------------------------------------------------------------
+MAX_KEY = 280
+SENT_END = re.compile(r'[.!?](?=\s+[A-ZА-ЯЁ«"(0-9•\-–—]|\s*$)')
+
+
 def make_key(answer):
     text = answer.replace('\r', '').strip()
-    paras = [p.strip() for p in text.split('\n') if p.strip()]
+    # убираем маркеры списков в начале строк, склеиваем абзацы
+    paras = [re.sub(r'^[•●\-–—]\s*', '', p).strip() for p in text.split('\n') if p.strip()]
+    paras = [re.sub(r'^\d+\)\s*', '', p).strip() for p in paras]
+    paras = [p for p in paras if p]
     if not paras:
         return ''
     first = paras[0]
-    first = re.sub(r'^[•●\-–—]\s*', '', first).strip()
-    first = re.sub(r'^\d+\)\s*', '', first).strip()
-    # первое предложение первого абзаца
-    m = re.search(r'[.!?](?=\s+[A-ZА-ЯЁ«"(]|\s*$)', first)
-    if m and m.end() <= 175 and m.end() >= 18:
-        sent = first[:m.end()].strip()
-    else:
-        sent = first
-    # если слишком коротко — добавим следующее предложение/абзац
-    rest = (first[len(sent):].strip() + ' ' + ' '.join(paras[1:])).strip()
-    if len(sent) < 22 and rest:
-        m2 = re.search(r'[.!?](?=\s+[A-ZА-ЯЁ«"(]|\s*$)', rest)
-        add = rest[:m2.end()].strip() if m2 and m2.end() <= 120 else rest[:120].strip()
-        sent = (sent + ' ' + add).strip()
-    if len(sent) > 185:
-        cut = sent[:175]
-        for sep in (', ', '; ', ' — ', ' – '):
-            i = cut.rfind(sep)
-            if i >= 70:
-                cut = cut[:i]
-                break
-        else:
-            i = cut.rfind(' ')
-            cut = cut[:i] if i > 60 else cut
-        sent = cut.rstrip(' ,;:—–-') + '…'
-    sent = re.sub(r'\s+', ' ', sent).strip()
-    return sent
+    # если первый абзац слишком короткий, добавим следующий
+    if len(first) < 22 and len(paras) > 1:
+        first = (first + ' ' + paras[1]).strip()
+    first = re.sub(r'\s+', ' ', first).strip()
+    if len(first) <= MAX_KEY:
+        return first
+    cut = first[:MAX_KEY]
+    # 1) конец предложения (в т.ч. перед «•», цифрой, тире)
+    m = list(SENT_END.finditer(cut))
+    if m and m[-1].end() >= 40:
+        return cut[:m[-1].end()].strip()
+    # 2) точка с запятой (списки)
+    i = cut.rfind(';')
+    if i >= 40:
+        return cut[:i + 1].rstrip(' ,;:').strip()
+    # 3) запятая
+    i = cut.rfind(',')
+    if i >= 70:
+        return cut[:i].rstrip(' ,;:').strip()
+    # 4) тире
+    for sep in (' — ', ' – '):
+        i = cut.rfind(sep)
+        if i >= 40:
+            return cut[:i].rstrip(' ,;:').strip()
+    # границы нет — берём полностью (полное предложение, пусть и длинное)
+    return first
 
 
 # ----------------------------------------------------------------------------
