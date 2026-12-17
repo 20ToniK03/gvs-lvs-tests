@@ -20,7 +20,7 @@
   const TERMS = DATA.terms || [];
   const LEAK_TICKETS = (window.LEAK_TESTS && window.LEAK_TESTS.tickets) || [];
   const LEAK_TOTAL = LEAK_TICKETS.reduce((n, t) => n + t.items.length, 0);
-  const LEAK_GVS = LEAK_TICKETS.flatMap(t => t.items.filter(it => it.n >= 6).map(it => ({ ticket: t.id, q: it.q })));
+  const LEAK_GVS = LEAK_TICKETS.flatMap(t => t.items.filter(it => it.n >= 6).map(it => ({ ticket: t.id, q: it.q, k: it.k, a: it.a })));
   const IMG_BASE = 'assets/img/leak/';
   const TERMS_PER_SESSION = 10;
   const CUSTOM_PER_HALF = 5;
@@ -339,6 +339,19 @@
       head.appendChild(el('span', 'gloss-badge', '(Билет ' + x.ticket + ')'));
       card.appendChild(head);
       card.appendChild(el('p', 'gloss-def', x.q));
+      if (x.k) {
+        const ans = el('div', 'leak-gvs-ans');
+        ans.appendChild(el('span', 'leak-gvs-ans-label', 'Ответ: '));
+        ans.appendChild(el('span', 'leak-gvs-ans-text', x.k));
+        card.appendChild(ans);
+      }
+      if (x.a && x.a !== x.k) {
+        const more = el('details', 'study-more');
+        const sum = el('summary', null, 'Полный ответ из PDF');
+        more.appendChild(sum);
+        more.appendChild(el('p', 'study-more-text', x.a));
+        card.appendChild(more);
+      }
       box.appendChild(card);
     });
     $('#leakGvsEmpty').hidden = matches.length > 0;

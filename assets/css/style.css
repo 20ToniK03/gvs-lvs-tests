@@ -675,6 +675,10 @@ html[data-theme="dark"] .tab.is-on { color: #10141a; }
 .gloss-def { margin: 0; font-size: 14.5px; line-height: 1.5; }
 .gloss-exp { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 
+.leak-gvs-ans { margin: 10px 0 0; padding: 10px 12px; background: var(--good-soft); border-left: 3px solid var(--good); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.5; }
+.leak-gvs-ans-label { font-weight: 700; color: var(--good); }
+.leak-gvs-ans-text { color: var(--ink); }
+
 .table-wrap {
   overflow-x: auto;
   margin-bottom: 14px;
